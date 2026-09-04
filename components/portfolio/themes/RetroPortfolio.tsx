@@ -2,6 +2,7 @@
 "use client"
 
 import React, { useState, useEffect, Suspense } from "react"
+import dynamic from "next/dynamic"
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import { usePortfolioStore } from "@/stores/portfolioStore"
 import { personalInfo, technicalSkills, projects, experiences } from "@/constants/portfolio"
@@ -18,6 +19,7 @@ import { Star, Trophy, Zap, Heart, Coins, Map, Target } from "lucide-react"
 import GameModal from "./GameModal"
 import { playTone, unlockAudio } from "@/lib/audio"
 import RetroAdventures from "./RetroAdventures"
+import { JourneyMiniMap } from "./retro3d/JourneyMiniMap"
 
 // Lazy load games for better performance
 const TicTacToe = React.lazy(() => import("../games/TicTacToe"))
@@ -29,6 +31,9 @@ const SpaceInvaders = React.lazy(() => import("../games/SpaceInvaders"))
 const FlappyBird = React.lazy(() => import("../games/FlappyBird"))
 const DinoGame = React.lazy(() => import("../games/DinoGame"))
 const RoadRush = React.lazy(() => import("../games/RoadRush"))
+
+// Three.js world for Mario's Journey — WebGL can't run server-side
+const RetroScene3D = dynamic(() => import("./retro3d/RetroScene3D"), { ssr: false })
 
 interface GameState {
   score: number
@@ -170,7 +175,9 @@ export default function RetroPortfolio() {
         />
       </div>
 
-      {/* HUD - Mario style - Mobile Optimized */}
+      {/* HUD - Mario style - Mobile Optimized. Hidden in Journey mode, which renders its own full-screen
+          HUD — otherwise this app-wide bar stacks visually on top of it. */}
+      {currentSection !== "journey" && (
       <div className="fixed top-0 left-0 right-0 z-50 bg-black border-b-4 border-yellow-400">
         {/* Mobile Header */}
         <div className="block sm:hidden p-2">
@@ -235,6 +242,7 @@ export default function RetroPortfolio() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Mobile Navigation - Bottom bar */}
       <div className="fixed bottom-0 left-0 right-0 z-40 sm:hidden bg-green-600 border-t-4 border-green-800 p-2 retro-safe-bottom">
@@ -1321,7 +1329,6 @@ function InteractiveMarioJourney({
   const [cameraOffset, setCameraOffset] = useState(0)
   const [isJumping, setIsJumping] = useState(false)
   const [isWalking, setIsWalking] = useState(false)
-  const [walkFrame, setWalkFrame] = useState(0)
   const [facingRight, setFacingRight] = useState(true)
   const [showInstructions, setShowInstructions] = useState(true)
   const [visitedLocations, setVisitedLocations] = useState<string[]>([])
@@ -1388,16 +1395,6 @@ function InteractiveMarioJourney({
       isCurrent: false
     }))
   ].sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
-
-  // Walking animation frames
-  useEffect(() => {
-    if (isWalking) {
-      const interval = setInterval(() => {
-        setWalkFrame(prev => (prev + 1) % 3)
-      }, 150)
-      return () => clearInterval(interval)
-    }
-  }, [isWalking])
 
   // Camera follows Mario with smooth scrolling
   const updateCamera = (marioWorldX: number) => {
@@ -1590,176 +1587,6 @@ function InteractiveMarioJourney({
     setCurrentLocationInfo(nearbyLocation)
   }, [marioPosition.worldX, visitedLocations, addScore, addCoins, unlockAchievement, playSound])
 
-  // Classic 8-bit Mario Sprite - Like Reference Image
-  const Mario8BitSprite = ({ isWalking, isJumping, facingRight, walkFrame }: {
-    isWalking: boolean,
-    isJumping: boolean,
-    facingRight: boolean,
-    walkFrame: number
-  }) => {
-    // Responsive Mario size based on screen
-    const marioScale = screenDimensions.width < 640 ? 3 : screenDimensions.width < 1024 ? 4 : 5
-
-    return (
-      <div className={`relative ${facingRight ? '' : 'scale-x-[-1]'}`} style={{ imageRendering: 'pixelated' }}>
-        <div
-          className="relative w-4 h-5"
-          style={{
-            imageRendering: 'pixelated',
-            transform: `scale(${marioScale})`
-          }}
-        >
-          {/* Row 1 - Red Cap */}
-          <div className="absolute top-0 left-1 w-2 h-1 bg-red-600"></div>
-
-          {/* Row 2 - Cap and Hair */}
-          <div className="absolute top-0.25 left-0.5 w-3 h-1 bg-red-600"></div>
-          <div className="absolute top-0.25 left-3.5 w-0.5 h-1 bg-amber-800"></div>
-
-          {/* Row 3 - Face */}
-          <div className="absolute top-0.5 left-0.5 w-0.5 h-1 bg-red-600"></div>
-          <div className="absolute top-0.5 left-1 w-2.5 h-1 bg-orange-200"></div>
-          <div className="absolute top-0.5 left-3.5 w-0.5 h-1 bg-orange-200"></div>
-
-          {/* Row 4 - Eyes and Hair */}
-          <div className="absolute top-0.75 left-0 w-0.5 h-1 bg-amber-800"></div>
-          <div className="absolute top-0.75 left-0.5 w-0.5 h-1 bg-orange-200"></div>
-          <div className="absolute top-0.75 left-1 w-0.5 h-1 bg-black"></div>
-          <div className="absolute top-0.75 left-1.5 w-1 h-1 bg-orange-200"></div>
-          <div className="absolute top-0.75 left-2.5 w-0.5 h-1 bg-black"></div>
-          <div className="absolute top-0.75 left-3 w-1 h-1 bg-orange-200"></div>
-
-          {/* Row 5 - Mustache */}
-          <div className="absolute top-1 left-0 w-0.5 h-1 bg-amber-800"></div>
-          <div className="absolute top-1 left-0.5 w-2.5 h-1 bg-orange-200"></div>
-          <div className="absolute top-1 left-3 w-1 h-1 bg-orange-200"></div>
-
-          {/* Row 6 - Mustache */}
-          <div className="absolute top-1.25 left-0 w-0.5 h-1 bg-amber-800"></div>
-          <div className="absolute top-1.25 left-0.5 w-3 h-1 bg-black"></div>
-          <div className="absolute top-1.25 left-3.5 w-0.5 h-1 bg-black"></div>
-
-          {/* Row 7 - Red Shirt */}
-          <div className="absolute top-1.5 left-0.5 w-3 h-1 bg-red-600"></div>
-
-          {/* Row 8 - Arms and Overalls */}
-          <div className="absolute top-1.75 left-0 w-1 h-1 bg-orange-200"></div>
-          <div className="absolute top-1.75 left-1 w-2 h-1 bg-blue-600"></div>
-          <div className="absolute top-1.75 left-3 w-1 h-1 bg-orange-200"></div>
-
-          {/* Row 9 - Overalls with Button */}
-          <div className="absolute top-2 left-1 w-2 h-1 bg-blue-600"></div>
-          <div className="absolute top-2 left-2 w-0.5 h-0.5 bg-yellow-400"></div>
-
-          {/* Row 10 - More Overalls */}
-          <div className="absolute top-2.25 left-1 w-2 h-1 bg-blue-600"></div>
-
-          {/* Row 11 - Legs with walk animation */}
-          <div className={`absolute top-2.5 left-1 w-0.5 h-1 bg-blue-600 transition-transform duration-100 ${isWalking && !isJumping ? (walkFrame % 2 === 0 ? 'transform translate-x-0.25' : 'transform -translate-x-0.25') : ''
-            }`}></div>
-          <div className={`absolute top-2.5 left-2.5 w-0.5 h-1 bg-blue-600 transition-transform duration-100 ${isWalking && !isJumping ? (walkFrame % 2 === 0 ? 'transform -translate-x-0.25' : 'transform translate-x-0.25') : ''
-            }`}></div>
-
-          {/* Row 12 - Brown Shoes */}
-          <div className="absolute top-2.75 left-0.5 w-1 h-1 bg-amber-800"></div>
-          <div className="absolute top-2.75 left-2.5 w-1 h-1 bg-amber-800"></div>
-        </div>
-      </div>
-    )
-  }
-
-  // Question blocks and world elements
-  const WorldElements = () => (
-    <>
-      {/* Question blocks */}
-      {[200, 800, 1400, 2000, 2600].map((x, index) => (
-        <motion.div
-          key={`question-${index}`}
-          className="absolute"
-          style={{
-            left: x - cameraOffset,
-            bottom: 140,
-            transform: x - cameraOffset < -50 || x - cameraOffset > VIEWPORT_WIDTH + 50 ? 'scale(0)' : 'scale(1)'
-          }}
-          animate={{ y: [0, -3, 0] }}
-          transition={{ duration: 2, repeat: Number.POSITIVE_INFINITY, ease: "easeInOut" }}
-        >
-          <div className="w-8 h-8 bg-yellow-500 border-2 border-yellow-600 flex items-center justify-center text-xl font-bold">
-            ?
-          </div>
-        </motion.div>
-      ))}
-
-      {/* Pipes */}
-      {[1000, 1800, 3200].map((x, index) => (
-        <div
-          key={`pipe-${index}`}
-          className="absolute"
-          style={{
-            left: x - cameraOffset,
-            bottom: 80,
-            transform: x - cameraOffset < -100 || x - cameraOffset > VIEWPORT_WIDTH + 100 ? 'scale(0)' : 'scale(1)'
-          }}
-        >
-          <div className="w-12 h-20 bg-green-600 border-4 border-green-800 rounded-t-lg">
-            <div className="w-full h-4 bg-green-500 border-b-2 border-green-700"></div>
-          </div>
-        </div>
-      ))}
-
-      {/* Classic Mario Clouds - White and fluffy */}
-      {[150, 400, 700, 1200, 1600, 2200, 2800, 3400, 4000, 4400].map((x, index) => (
-        <div
-          key={`cloud-${index}`}
-          className="absolute"
-          style={{
-            left: x - cameraOffset * 0.2,
-            top: `${15 + (index % 3) * 20}%`,
-            transform: (x - cameraOffset * 0.2) < -100 || (x - cameraOffset * 0.2) > VIEWPORT_WIDTH + 100 ? 'scale(0)' : 'scale(1)'
-          }}
-        >
-          {/* Classic 8-bit cloud shape */}
-          <div className="relative">
-            {/* Main cloud body */}
-            <div className="w-12 h-8 bg-white relative" style={{ imageRendering: 'pixelated' }}>
-              {/* Left bumps */}
-              <div className="absolute -left-2 top-2 w-4 h-4 bg-white rounded-full"></div>
-              <div className="absolute -left-1 top-0 w-3 h-3 bg-white rounded-full"></div>
-              <div className="absolute -left-1 top-5 w-3 h-3 bg-white rounded-full"></div>
-
-              {/* Right bumps */}
-              <div className="absolute -right-2 top-2 w-4 h-4 bg-white rounded-full"></div>
-              <div className="absolute -right-1 top-0 w-3 h-3 bg-white rounded-full"></div>
-              <div className="absolute -right-1 top-5 w-3 h-3 bg-white rounded-full"></div>
-
-              {/* Top bumps */}
-              <div className="absolute left-2 -top-2 w-4 h-4 bg-white rounded-full"></div>
-              <div className="absolute left-6 -top-1 w-3 h-3 bg-white rounded-full"></div>
-            </div>
-          </div>
-        </div>
-      ))}
-
-      {/* Background Hills - Responsive Green rolling hills */}
-      {[100, 600, 1400, 2200, 3000, 3800].map((x, index) => (
-        <div
-          key={`hill-${index}`}
-          className="absolute"
-          style={{
-            left: x - cameraOffset * 0.5,
-            bottom: screenDimensions.width < 640 ? 80 : screenDimensions.width < 1024 ? 96 : 112,
-            transform: (x - cameraOffset * 0.5) < -200 || (x - cameraOffset * 0.5) > VIEWPORT_WIDTH + 200 ? 'scale(0)' : 'scale(1)'
-          }}
-        >
-          <div className={`${index % 2 === 0 ?
-              (screenDimensions.width < 640 ? 'w-24 h-12' : 'w-32 h-16') :
-              (screenDimensions.width < 640 ? 'w-16 h-8' : 'w-24 h-12')
-            } bg-green-500 rounded-t-full border-t-2 sm:border-t-4 border-green-600`}></div>
-        </div>
-      ))}
-    </>
-  )
-
   useEffect(() => {
     unlockAchievement("8-Bit Explorer")
   }, [unlockAchievement])
@@ -1777,28 +1604,28 @@ function InteractiveMarioJourney({
       onTouchEnd={handleTouchEnd}
     >
       {/* Classic Mario HUD - Mobile Compact */}
-      <div className="absolute top-0 left-0 w-full h-8 sm:h-12 lg:h-16 bg-black text-white z-50 flex items-center px-1 sm:px-2 lg:px-4 font-mono"
+      <div className="absolute top-0 left-0 w-full h-8 sm:h-12 lg:h-16 bg-black text-white z-50 flex items-center px-1 sm:px-2 lg:px-4 font-mono overflow-hidden"
         style={{
           imageRendering: 'pixelated',
           fontSize: screenDimensions.width < 640 ? '8px' : screenDimensions.width < 1024 ? '11px' : '14px'
         }}>
-        <div className="flex-1 text-center">
+        <div className="flex-1 min-w-0 text-center overflow-hidden whitespace-nowrap">
           <div className="text-white font-bold">MARIO</div>
           <div className="text-white">{String(gameState.score).padStart(6, '0')}</div>
         </div>
-        <div className="flex-1 text-center">
+        <div className="flex-1 min-w-0 text-center overflow-hidden whitespace-nowrap">
           <div className="text-yellow-400">🪙×{String(gameState.coins).padStart(2, '0')}</div>
           <div className="text-white text-xs hidden sm:block">COINS</div>
         </div>
-        <div className="flex-1 text-center">
+        <div className="flex-1 min-w-0 text-center overflow-hidden whitespace-nowrap">
           <div className="text-white font-bold">WORLD</div>
           <div className="text-white">1-1</div>
         </div>
-        <div className="flex-1 text-center">
+        <div className="flex-1 min-w-0 text-center overflow-hidden whitespace-nowrap">
           <div className="text-white font-bold">{screenDimensions.width < 640 ? 'PROG' : 'PROGRESS'}</div>
           <div className="text-white">{visitedLocations.length}/{timelineLocations.length}</div>
         </div>
-        <div className="flex-1 text-center">
+        <div className="flex-1 min-w-0 text-center overflow-hidden whitespace-nowrap hidden sm:block">
           <div className="text-white font-bold">TIME</div>
           <div className="text-white">∞</div>
         </div>
@@ -1813,256 +1640,103 @@ function InteractiveMarioJourney({
         <span className="text-yellow-400 text-xs font-bold">← BACK</span>
       </motion.button>
 
-      {/* Instructions Panel - Mobile Responsive */}
+      {/* Level map - shows the bounded timeline, landmarks, and Mario's position; you can walk either way */}
+      <JourneyMiniMap
+        worldWidth={WORLD_WIDTH}
+        marioWorldX={marioPosition.worldX}
+        locations={timelineLocations.map(l => ({ id: l.id, type: l.type, worldX: l.worldX, title: l.title }))}
+        visitedLocations={visitedLocations}
+        isMobile={screenDimensions.width < 640}
+      />
+
+      {/* Instructions Panel - Mobile Responsive. Centered via a flex wrapper rather than a
+          top/left + translate-transform hack, since Framer Motion's own `scale` animation sets
+          an inline `transform` style that would otherwise clobber the Tailwind translate classes. */}
       {showInstructions && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-50 bg-black/95 border-2 sm:border-4 border-yellow-400 rounded-lg p-3 sm:p-6 text-center max-w-xs sm:max-w-md mx-2"
-          style={{ fontSize: screenDimensions.width < 640 ? '12px' : '16px' }}
-        >
-          <h3 className="text-yellow-400 font-bold text-lg sm:text-2xl mb-3 sm:mb-4">🎮 MARIO'S JOURNEY!</h3>
-          <div className="text-white text-xs sm:text-sm space-y-1 sm:space-y-3 mb-3 sm:mb-6">
-            <p><strong>Desktop:</strong> ←→ A/D to walk, ↑/Space to jump</p>
-            <p><strong>Mobile:</strong> Swipe left/right to move, tap to jump</p>
-            <p><strong>Explore:</strong> Walk through my career timeline!</p>
-            <div className="text-yellow-400 text-xs mt-2 animate-pulse">
-              🎵 Touch anywhere to enable sound! 🎵
-            </div>
-          </div>
-          <button
-            onClick={() => {
-              setShowInstructions(false)
-              playSound("select")
-            }}
-            className="bg-yellow-400 text-black px-3 sm:px-6 py-2 sm:py-3 min-h-[44px] rounded-lg font-bold hover:bg-yellow-300 active:bg-yellow-500 transition-colors text-xs sm:text-lg shadow-lg"
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-2">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-black/95 border-2 sm:border-4 border-yellow-400 rounded-lg p-3 sm:p-6 text-center max-w-xs sm:max-w-md"
+            style={{ fontSize: screenDimensions.width < 640 ? '12px' : '16px' }}
           >
-            START ADVENTURE!
-          </button>
+            <h3 className="text-yellow-400 font-bold text-lg sm:text-2xl mb-3 sm:mb-4">🎮 MARIO'S JOURNEY!</h3>
+            <div className="text-white text-xs sm:text-sm space-y-1 sm:space-y-3 mb-3 sm:mb-6">
+              <p><strong>Desktop:</strong> ←→ A/D to walk either way, ↑/Space to jump</p>
+              <p><strong>Mobile:</strong> Swipe left or right to move, tap to jump</p>
+              <p><strong>Explore:</strong> Follow the map at the top — walk to each castle/pipe to reveal my journey!</p>
+              <div className="text-yellow-400 text-xs mt-2 animate-pulse">
+                🎵 Touch anywhere to enable sound! 🎵
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                setShowInstructions(false)
+                playSound("select")
+              }}
+              className="bg-yellow-400 text-black px-3 sm:px-6 py-2 sm:py-3 min-h-[44px] rounded-lg font-bold hover:bg-yellow-300 active:bg-yellow-500 transition-colors text-xs sm:text-lg shadow-lg"
+            >
+              START ADVENTURE!
+            </button>
+          </motion.div>
+        </div>
+      )}
+
+      {/* 3D World — sky, ground, parallax scenery, timeline landmarks and the character */}
+      <div className="absolute inset-0 z-10">
+        <RetroScene3D
+          worldWidth={WORLD_WIDTH}
+          marioWorldX={marioPosition.worldX}
+          isWalking={isWalking}
+          isJumping={isJumping}
+          facingRight={facingRight}
+          timelineLocations={timelineLocations}
+          visitedLocations={visitedLocations}
+          currentLocationId={currentLocationInfo?.id ?? null}
+          isDesktop={screenDimensions.width >= 1024}
+        />
+      </div>
+
+      {/* Jump callout - responsive, kept in sync with Mario's screen-space x */}
+      {isJumping && (
+        <motion.div
+          initial={{ scale: 0, y: 0 }}
+          animate={{ scale: [1, 1.2, 0], y: [-20, -40, -60] }}
+          className="absolute z-30 text-yellow-400 font-bold pointer-events-none"
+          style={{
+            left: marioPosition.x,
+            bottom: screenDimensions.width < 640 ? 150 : 190,
+            fontSize: screenDimensions.width < 640 ? '12px' : '14px'
+          }}
+        >
+          WAHOO!
         </motion.div>
       )}
 
-      {/* 8-bit Ground with Brick Pattern - Always Visible */}
-      <div className="absolute bottom-0 w-full h-20 sm:h-24 lg:h-28 z-10">
-        {/* Main ground */}
-        <div className="w-full h-full bg-gradient-to-t from-amber-800 to-amber-600 border-t-4 border-amber-900">
-          {/* Brick pattern */}
-          <div className="absolute inset-0">
-            {[...Array(Math.ceil(WORLD_WIDTH / 32))].map((_, i) => (
-              <div key={i} className="absolute w-8 h-5 border border-amber-900/50" style={{ left: i * 32 - cameraOffset, top: 2 }}></div>
-            ))}
-            {[...Array(Math.ceil(WORLD_WIDTH / 32))].map((_, i) => (
-              <div key={i} className="absolute w-8 h-5 border border-amber-900/50" style={{ left: (i * 32) + 16 - cameraOffset, top: 8 }}></div>
-            ))}
-            {[...Array(Math.ceil(WORLD_WIDTH / 32))].map((_, i) => (
-              <div key={i} className="absolute w-8 h-5 border border-amber-900/50" style={{ left: i * 32 - cameraOffset, top: 14 }}></div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* World Container with Camera Offset */}
-      <div
-        className="absolute inset-0"
-        style={{ transform: `translateX(-${cameraOffset}px)` }}
-      >
-        <WorldElements />
-
-        {/* Timeline Locations - Responsive Enhanced Mario Elements */}
-        {timelineLocations.map((location, index) => (
-          <motion.div
-            key={location.id}
-            className="absolute"
-            style={{
-              left: location.worldX,
-              bottom: screenDimensions.width < 640 ? 80 : screenDimensions.width < 1024 ? 96 : 112
-            }}
-            initial={{ scale: 0, y: 20 }}
-            animate={{
-              scale: visitedLocations.includes(location.id) ? 1.1 : 1,
-              y: visitedLocations.includes(location.id) ? -5 : 0
-            }}
-            transition={{ type: "spring", stiffness: 300, damping: 20 }}
-          >
-            {location.type === 'experience' ? (
-              /* Castle for Experience - Responsive */
-              <div className="relative">
-                {/* Castle Base */}
-                <div className={`${screenDimensions.width < 640 ? 'w-16 h-20' : 'w-20 h-24'
-                  } bg-gray-500 border-2 sm:border-4 border-gray-700 relative`}>
-                  {/* Castle Towers */}
-                  <div className={`absolute -top-2 left-1 ${screenDimensions.width < 640 ? 'w-3 h-6' : 'w-4 h-8'
-                    } bg-gray-600 border border-gray-800 sm:border-2`}></div>
-                  <div className={`absolute -top-2 right-1 ${screenDimensions.width < 640 ? 'w-3 h-6' : 'w-4 h-8'
-                    } bg-gray-600 border border-gray-800 sm:border-2`}></div>
-                  <div className={`absolute -top-2 left-1/2 transform -translate-x-1/2 ${screenDimensions.width < 640 ? 'w-3 h-6' : 'w-4 h-8'
-                    } bg-gray-600 border border-gray-800 sm:border-2`}></div>
-
-                  {/* Castle Gate */}
-                  <div className={`absolute bottom-2 left-1/2 transform -translate-x-1/2 ${screenDimensions.width < 640 ? 'w-6 h-10' : 'w-8 h-12'
-                    } bg-black rounded-t-full border border-gray-800 sm:border-2`}></div>
-
-                  {/* Flag on top */}
-                  <div className={`absolute -top-6 left-1/2 transform -translate-x-1/2 w-1 ${screenDimensions.width < 640 ? 'h-6' : 'h-8'
-                    } bg-yellow-600`}></div>
-                  <motion.div
-                    className={`absolute -top-6 left-1/2 ${screenDimensions.width < 640 ? 'w-4 h-3' : 'w-6 h-4'
-                      } bg-red-500 border border-red-700`}
-                    animate={{ x: [0, 2, 0] }}
-                    transition={{ duration: 2, repeat: Number.POSITIVE_INFINITY }}
-                  >
-                    <div className="text-white text-xs font-bold text-center">💼</div>
-                  </motion.div>
-
-                  {/* Windows */}
-                  <div className={`absolute top-4 left-3 ${screenDimensions.width < 640 ? 'w-1.5 h-1.5' : 'w-2 h-2'
-                    } bg-yellow-400 border border-yellow-600`}></div>
-                  <div className={`absolute top-4 right-3 ${screenDimensions.width < 640 ? 'w-1.5 h-1.5' : 'w-2 h-2'
-                    } bg-yellow-400 border border-yellow-600`}></div>
-                </div>
-
-                {/* Visited Star */}
-                {visitedLocations.includes(location.id) && (
-                  <motion.div
-                    initial={{ scale: 0, rotate: -180 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    className={`absolute -top-8 -right-2 text-yellow-300 ${screenDimensions.width < 640 ? 'text-lg' : 'text-2xl'
-                      } animate-pulse`}
-                  >
-                    ⭐
-                  </motion.div>
-                )}
-              </div>
-            ) : (
-              /* Warp Pipe for Education - Responsive */
-              <div className="relative">
-                <motion.div
-                  className={`${screenDimensions.width < 640 ? 'w-12 h-20' : 'w-16 h-28'
-                    } bg-green-500 border-2 sm:border-4 border-green-700 rounded-t-2xl relative overflow-hidden`}
-                  animate={{
-                    y: visitedLocations.includes(location.id) ? [0, -2, 0] : [0, -1, 0]
-                  }}
-                  transition={{
-                    duration: 2,
-                    repeat: Number.POSITIVE_INFINITY,
-                    ease: "easeInOut"
-                  }}
-                >
-                  {/* Pipe Lip */}
-                  <div className={`absolute top-0 left-0 w-full ${screenDimensions.width < 640 ? 'h-4' : 'h-6'
-                    } bg-green-400 border-b-2 border-green-800 rounded-t-2xl`}></div>
-
-                  {/* Pipe Highlights */}
-                  <div className={`absolute ${screenDimensions.width < 640 ? 'top-4 left-1.5 w-1.5 h-14' : 'top-6 left-2 w-2 h-20'
-                    } bg-green-400 opacity-60`}></div>
-                  <div className={`absolute ${screenDimensions.width < 640 ? 'top-4 right-1.5 w-1.5 h-14' : 'top-6 right-2 w-2 h-20'
-                    } bg-green-600 opacity-60`}></div>
-
-                  {/* Education Icon */}
-                  <div className={`absolute ${screenDimensions.width < 640 ? 'top-6' : 'top-8'
-                    } left-1/2 transform -translate-x-1/2 text-white ${screenDimensions.width < 640 ? 'text-lg' : 'text-2xl'
-                    }`}>
-                    🎓
-                  </div>
-
-                  {/* Pipe Entrance Glow */}
-                  <div className={`absolute bottom-0 left-1/2 transform -translate-x-1/2 ${screenDimensions.width < 640 ? 'w-6 h-3' : 'w-8 h-4'
-                    } bg-black rounded-full border-2 border-green-800`}>
-                    <div className="w-full h-full bg-gradient-to-t from-purple-900 to-transparent rounded-full"></div>
-                  </div>
-                </motion.div>
-
-                {/* Visited Star */}
-                {visitedLocations.includes(location.id) && (
-                  <motion.div
-                    initial={{ scale: 0, rotate: -180 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    className={`absolute -top-4 -right-2 text-yellow-300 ${screenDimensions.width < 640 ? 'text-lg' : 'text-2xl'
-                      } animate-pulse`}
-                  >
-                    ⭐
-                  </motion.div>
-                )}
-              </div>
-            )}
-          </motion.div>
-        ))}
-      </div>
-
-      {/* Mario Character - Responsive Fixed Position */}
-      <motion.div
-        className="absolute z-30"
-        style={{
-          left: marioPosition.x,
-          bottom: isJumping ? (screenDimensions.width < 640 ? 110 : 150) : (screenDimensions.width < 640 ? 80 : 96),
-        }}
-        animate={{
-          y: isJumping ? [-(screenDimensions.width < 640 ? 30 : 40), 0] : [0, -1, 0],
-        }}
-        transition={{
-          duration: isJumping ? 0.6 : 2,
-          repeat: isJumping ? 0 : Number.POSITIVE_INFINITY,
-          ease: isJumping ? "easeOut" : "easeInOut"
-        }}
-      >
-        <div className="relative">
-          <Mario8BitSprite
-            isWalking={isWalking}
-            isJumping={isJumping}
-            facingRight={facingRight}
-            walkFrame={walkFrame}
-          />
-
-          {/* Jump sound effect - responsive */}
-          {isJumping && (
-            <motion.div
-              initial={{ scale: 0, y: 0 }}
-              animate={{ scale: [1, 1.2, 0], y: [-20, -40, -60] }}
-              className="absolute top-0 left-1/2 transform -translate-x-1/2 text-yellow-400 font-bold pointer-events-none"
-              style={{ fontSize: screenDimensions.width < 640 ? '12px' : '14px' }}
-            >
-              WAHOO!
-            </motion.div>
-          )}
-
-          {/* Mario's shadow - responsive */}
-          <div
-            className="absolute bg-black/30 rounded-full blur-sm"
-            style={{
-              width: screenDimensions.width < 640 ? '24px' : '32px',
-              height: screenDimensions.width < 640 ? '6px' : '8px',
-              bottom: isJumping ? (screenDimensions.width < 640 ? -95 : -115) : (screenDimensions.width < 640 ? -20 : -24),
-              left: '50%',
-              transform: 'translateX(-50%)',
-              transition: 'bottom 0.3s ease-out'
-            }}
-          />
-        </div>
-      </motion.div>
-
-      {/* Journey Information - Compact Mobile Dialog */}
+      {/* Journey Information - docked to the side so it doesn't cover the character/landmark you just reached.
+          Positioned via a flex wrapper (not top/left + translate classes) since Framer Motion's own x/y
+          animation sets an inline `transform` style that would otherwise clobber a static translate-centering class. */}
       <AnimatePresence>
       {currentLocationInfo && (
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 40 }}
-          transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="absolute bottom-24 sm:bottom-20 left-2 right-2 sm:left-1/2 sm:right-auto sm:transform sm:-translate-x-1/2 sm:w-full sm:max-w-lg lg:max-w-2xl z-40"
-          style={{ maxHeight: screenDimensions.width < 640 ? screenDimensions.height * 0.5 : screenDimensions.height * 0.6 }}
-        >
+        <div className="absolute inset-0 z-40 pointer-events-none flex items-end justify-center p-2 sm:items-center sm:justify-end sm:p-3">
+          <motion.div
+            initial={screenDimensions.width < 640 ? { opacity: 0, y: 40 } : { opacity: 0, x: 40 }}
+            animate={{ opacity: 1, y: 0, x: 0 }}
+            exit={screenDimensions.width < 640 ? { opacity: 0, y: 40 } : { opacity: 0, x: 40 }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            className="pointer-events-auto w-full sm:max-w-sm lg:max-w-md"
+            style={{ maxHeight: screenDimensions.width < 640 ? screenDimensions.height * 0.42 : screenDimensions.height * 0.7 }}
+          >
           {/* Compact Mario dialog box */}
           <div
-            className="bg-black border border-white sm:border-2 rounded p-2 sm:p-4 shadow-xl font-mono overflow-y-auto"
+            className="bg-black/90 backdrop-blur-md border-2 border-yellow-400 rounded-lg p-2 sm:p-4 shadow-2xl shadow-yellow-500/20 font-mono overflow-y-auto"
             style={{
               imageRendering: 'pixelated',
-              fontSize: screenDimensions.width < 640 ? '10px' : '14px',
+              fontSize: screenDimensions.width < 640 ? '10px' : '13px',
               maxHeight: 'inherit',
               WebkitOverflowScrolling: 'touch',
             }}
           >
-            {/* Dialog box pointer - Hidden on mobile */}
-            <div className="hidden sm:block absolute -bottom-1 left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-2 border-r-2 border-t-2 border-transparent border-t-white"></div>
 
             {/* Compact Header */}
             <div className="text-center mb-1 sm:mb-3">
@@ -2152,7 +1826,8 @@ function InteractiveMarioJourney({
               </div>
             </div>
           </div>
-        </motion.div>
+          </motion.div>
+        </div>
       )}
       </AnimatePresence>
 
