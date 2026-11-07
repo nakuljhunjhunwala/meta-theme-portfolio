@@ -738,7 +738,7 @@ function ContactWidget({ accentColor, successColor }: any) {
       <div className="flex flex-wrap gap-3">
         <a
           href={personalInfo.resumeUrl}
-          download
+          download="Nakul_Jhunjhunwala_Resume.pdf"
           className="flex items-center gap-2 px-6 py-3 rounded-full text-white font-medium neuro-button hover:scale-105 transition-transform"
           style={{ background: `linear-gradient(135deg, ${accentColor}, ${successColor})` }}
         >

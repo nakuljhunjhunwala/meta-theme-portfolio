@@ -728,7 +728,7 @@ function ContactSection({ colors }: any) {
               icon: Download, 
               href: personalInfo.resumeUrl,
               color: colors.accent,
-              download: true 
+              download: "Nakul_Jhunjhunwala_Resume.pdf"
             },
             { 
               label: "WhatsApp Me", 
