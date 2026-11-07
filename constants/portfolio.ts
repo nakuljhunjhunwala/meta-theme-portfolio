@@ -182,14 +182,14 @@ export interface Certification {
 
 export const personalInfo: PersonalInfo = {
   name: "Nakul Jhunjhunwala",
-  title: "Senior Full-Stack Developer & AI-Driven Development Specialist",
-  tagline: "Pioneering AI-driven development to achieve 80-90% productivity gains while building scalable, user-centric applications",
+  title: "Senior Full-Stack Engineer | Custom AI Workflows",
+  tagline: "Building multi-tenant SaaS, microservices and AI-powered products, with spec-first AI workflows that turn 4-week cycles into 2-3 days",
   bio: {
-    short: `${totalExperience()}+ year Full-Stack Developer specializing in AI-driven development, achieving 80-90% productivity increases and reducing development cycles from weeks to days.`,
+    short: `Full-stack engineer with ${totalExperience()}+ years building multi-tenant SaaS, microservices and AI-powered products in TypeScript, using spec-first AI workflows that cut 4-week cycles to 2-3 days.`,
     medium:
-      `Passionate full-stack developer with ${totalExperience()}+ years of experience in AI-driven development, modern web technologies, and cloud architecture. Pioneered AI development tool adoption achieving 80-90% productivity gains, reducing 4-week cycles to 2-3 days. Expert in React, Node.js, NestJS, microservices architecture, and enterprise-scale solutions. Google Cloud Professional & Associate Certified architect with proven track record of 100% on-time delivery and technical leadership.`,
+      `Full-stack engineer with ${totalExperience()}+ years building multi-tenant SaaS, microservices and AI-powered products in TypeScript (Node.js, NestJS, React, Next.js). Pioneered spec-first, AI-assisted development at UnicoConnect, cutting 4-week build cycles to 2-3 days. Founder-builder of Kaafil, my own B2B travel-tech platform: 13 repos, 900+ commits, built solo. Google Cloud certified (Professional Cloud Architect, Associate Cloud Engineer).`,
     detailed:
-      `I'm a senior full-stack developer with ${totalExperience()}+ years of experience revolutionizing development workflows through AI-driven tools and modern web technologies. I pioneered AI development adoption at UnicoConnect, achieving 80-90% productivity increases and compressing 4-week development cycles into 2-3 days. My expertise spans the entire stack: React, Vue.js, Node.js, NestJS, TypeScript, microservices architecture, and cloud platforms (AWS, GCP). I've architected enterprise-scale notification frameworks processing high-throughput communications, built AI-powered financial analysis platforms, and created innovative portfolio experiences. As a Google Cloud Professional & Associate Certified architect, I combine technical excellence with business impact, maintaining a 100% on-time delivery record while leading teams through AI transformation. I'm passionate about leveraging cutting-edge AI tools to build intelligent, scalable solutions that solve real-world problems.`,
+      `I'm a full-stack engineer with ${totalExperience()}+ years building multi-tenant SaaS, microservices and AI-powered products in TypeScript (Node.js, NestJS, React, Next.js). At UnicoConnect I pioneered spec-first, AI-assisted development with Claude Code and custom agent skills, cutting 4-week cycles to 2-3 days, and trained teams on the approach. I've shipped a push/email/SMS notification framework on Kubernetes (GKE) at 99.9% uptime, led the backend migration of IIFL Capital's partner portal (about 8,000 daily users), and built backends for equity-management SaaS (Onvia), medical-device RegTech (New Intelligenz), church and nonprofit fintech (KleerCard) and a maritime AI co-pilot (Gizmo). Outside work I'm the founder-builder of Kaafil, my own B2B travel-tech platform: API, offline-first SDK, React UI kit, consoles and docs portal across 13 repos and 900+ commits, built solo. I'm Google Cloud certified (Professional Cloud Architect, Associate Cloud Engineer).`,
   },
   location: "Mumbai, India",
   avatar: "/profile_photo.jpg",
@@ -1441,7 +1441,7 @@ export const experiences: Experience[] = [
   {
     id: "unicoconnect-engineer",
     company: "UnicoConnect",
-    role: "Software Engineer",
+    role: "Senior Software Engineer",
     type: "full-time",
     duration: {
       start: "2024-07",
@@ -1450,37 +1450,39 @@ export const experiences: Experience[] = [
     location: "Mumbai, India",
     remote: false,
     description:
-      "Pioneering AI-driven development adoption to revolutionize productivity, architecting enterprise-scale notification frameworks, and leading full-stack development as sole backend engineer for critical client projects.",
+      "Pioneered spec-first, AI-driven development and built backends and full-stack products across edtech, fintech, equity-management SaaS, RegTech and maritime AI.",
     responsibilities: [
-      "Pioneered AI-driven development adoption: Research, implement, and train teams on AI development tools, achieving 80-90% productivity increase",
-      "Architect scalable notification framework: Deliver mission-critical communication service (push, email, SMS) for largest client's Brain app using NestJS, Redis queues, and microservices",
-      "Lead full-stack development as sole backend engineer: Successfully replicate entire Brain app functionality for Unischool project with same-day API delivery",
-      "Maintain technical excellence: Achieve 100% on-time delivery record while establishing comprehensive documentation standards for code and no-code platforms (Xano)",
-      "Demonstrate technical leadership: Conduct cross-functional training sessions and voluntarily manage challenging client engagements",
+      "Pioneered AI-driven development: spec-first workflows with Claude Code and custom agent skills, cutting 4-week cycles to 2-3 days (80-90% productivity gain); trained cross-functional teams on the approach",
+      "Unischool (school management): built end to end in about one month using AI workflows; delivered backend APIs (Express, TypeScript, Prisma, PostgreSQL, Redis) and the Next.js web frontend",
+      "Brain (school management): sole backend engineer on a push/email/SMS notification framework (NestJS, RabbitMQ, Redis, FCM, APNs, Twilio, SendGrid) with role/campus targeting and multi-language delivery",
+      "IIFL Capital (fintech): led the backend migration of the partner/RM portal (about 8,000 daily users) from legacy .NET stored-procedure orchestration to a managed low-code backend on Azure AKS",
+      "Onvia (equity-management SaaS for US startups): co-developed NestJS, Prisma, PostgreSQL backend and Next.js apps; separate customer and platform-admin auth realms, document-workflow engine, billing and plan gating, Playwright e2e suites",
+      "New Intelligenz (medical-device regulatory platform, RegTech): built multi-tenant Express/Prisma services with strict per-tenant isolation, an Azure OpenAI RAG assistant and EU EUDAMED integration",
+      "KleerCard (church and nonprofit fintech): built Accounting/GL features (journal entries, bank-feed reconciliation, fixed assets, budgets) on a managed low-code backend",
+      "Gizmo (maritime AI co-pilot for superyachts): designed tenancy, idempotency keys, outbox email, cursor pagination and vector search, plus AI nameplate scan; verified with adversarial API test suites",
+      "Epic Ops (operations platform): full-stack lead. Sergo (hotel reservation system): full-stack contributor",
     ],
     achievements: [
-      "Reduced 4-week development cycles to 2-3 days across full-stack projects through AI-driven tools",
-      "Achieved 80-90% productivity increase by pioneering AI development adoption and training teams",
-      "Improved system reliability by 40% through microservices architecture for enterprise notification framework",
-      "Maintained 100% on-time delivery record across all projects",
-      "Delivered mission-critical notification service (push, email, SMS) within 30 days for largest client",
-      "Successfully replicated entire Brain app functionality maintaining same-day API delivery pace and 95%+ design fidelity",
-      "Earned GCP certifications (Associate Cloud Engineer, Professional Cloud Architect)",
-      "Established comprehensive documentation standards for both code and no-code platforms",
+      "Cut 4-week development cycles to 2-3 days with spec-first AI workflows (80-90% productivity gain)",
+      "Built Unischool end to end in about one month using AI workflows",
+      "Shipped Brain's notification framework in 30 days for the largest client",
+      "Deployed on Kubernetes (GKE) at 99.9% uptime for thousands of users; microservices raised reliability by 40%",
+      "Led IIFL Capital's partner/RM portal backend migration serving about 8,000 daily users",
+      "Earned GCP certifications (Professional Cloud Architect, Associate Cloud Engineer)",
     ],
-    technologies: ["React.js", "NestJS", "Redis", "Node.js", "TypeScript", "Microservices", "AI Development Tools", "Xano", "Google Cloud Platform"],
+    technologies: ["TypeScript", "Node.js", "NestJS", "Express", "Prisma", "PostgreSQL", "Redis", "RabbitMQ", "Next.js", "React.js", "Kubernetes (GKE)", "Azure OpenAI", "Claude Code", "Playwright", "Google Cloud Platform"],
     projects: ["unicoconnect-notification-system", "brain-app-replication", "unischool-backend", "ai-driven-development"],
     teamSize: 8,
     companyInfo: {
-      industry: "Educational Technology",
+      industry: "Software Services",
       size: "50-100 employees",
-      description: "Providing comprehensive educational management solutions for institutions",
+      description: "Product engineering services across edtech, fintech, SaaS and AI products",
     },
     highlights: [
-      "Pioneered AI-driven development achieving 80-90% productivity gains",
-      "Architected high-throughput enterprise notification system improving reliability by 40%",
-      "100% on-time delivery record as sole backend engineer",
-      "GCP Associate & Professional Cloud Architect certified",
+      "Pioneered AI-driven development: 4-week cycles to 2-3 days",
+      "Notification framework on GKE at 99.9% uptime",
+      "Led IIFL Capital backend migration (about 8,000 daily users)",
+      "GCP Professional Cloud Architect & Associate Cloud Engineer",
     ],
   },
   {
@@ -1507,7 +1509,7 @@ export const experiences: Experience[] = [
     achievements: [
       "Successfully created multi-framework UI kits (Vue, React, Lit Element) boosting development efficiency and consistency",
       "Built versatile and independent components with granular control enabling smooth view transitions",
-      "Published well-documented open-source components on NPM, expanding platform reach and accessibility",
+      "Published documented UI kit packages on NPM, crossing 500+ downloads",
       "Implemented complex UI patterns using decorator design patterns for flexible view exchange",
       "Enhanced developer experience across multiple frontend frameworks",
     ],
@@ -1529,7 +1531,7 @@ export const experiences: Experience[] = [
   },
   {
     id: "prosperoware-engineer",
-    company: "Prosperoware",
+    company: "Litera (formerly Prosperoware)",
     role: "Software Engineer",
     type: "full-time",
     duration: {
@@ -1618,10 +1620,10 @@ export const experiences: Experience[] = [
 export const certifications: Certification[] = [
   {
     id: "gcp-associate-architect",
-    name: "Google Cloud Associate Cloud Architect",
+    name: "Google Cloud Associate Cloud Engineer",
     issuer: "Google Cloud",
-    date: "2023-08",
-    expiryDate: "2026-08",
+    date: "2025",
+    verifyUrl: "https://www.credly.com/badges/902c4eaf-da86-4c05-9e32-24a8d0231836",
     skills: ["Google Cloud Platform", "Cloud Architecture", "Compute Engine", "Cloud Storage"],
     description:
       "Validates fundamental skills for deploying applications, monitoring operations, and managing solutions on Google Cloud Platform",
@@ -1630,8 +1632,8 @@ export const certifications: Certification[] = [
     id: "gcp-professional-architect",
     name: "Google Cloud Professional Cloud Architect",
     issuer: "Google Cloud",
-    date: "2024-02",
-    expiryDate: "2027-02",
+    date: "2025",
+    verifyUrl: "https://www.credly.com/badges/96bf3557-5be6-4c20-82ec-9cffd52304ee",
     skills: ["Google Cloud Platform", "Advanced Architecture", "Security", "Scalability"],
     description:
       "Demonstrates advanced ability to design, develop, and manage robust, secure, scalable, and dynamic solutions on Google Cloud Platform",

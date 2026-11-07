@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback } from "react"
-import { personalInfo, projects, technicalSkills, experiences } from "@/constants/portfolio"
+import { personalInfo, projects, technicalSkills, experiences, totalExperience } from "@/constants/portfolio"
 import {
     bucketList,
     travelExperiences,
@@ -209,7 +209,7 @@ export const useCommands = ({ setHistory }: { setHistory: React.Dispatch<React.S
                         link.click()
                         document.body.removeChild(link)
                     }
-                    return `📄 Downloading resume...\n\n✅ Resume download initiated!\n\nFile: Nakul_Jhunjhunwala_Resume.pdf\nLocation: ${personalInfo.resumeUrl}\n\n📝 The resume includes:\n• 4.5+ years of full-stack development experience\n• Technical skills and certifications\n• Project portfolio and achievements\n• Contact information\n\nType "contact" for more ways to reach me!`
+                    return `📄 Downloading resume...\n\n✅ Resume download initiated!\n\nFile: Nakul_Jhunjhunwala_Resume.pdf\nLocation: ${personalInfo.resumeUrl}\n\n📝 The resume includes:\n• ${totalExperience()}+ years of full-stack development experience\n• Technical skills and certifications\n• Project portfolio and achievements\n• Contact information\n\nType "contact" for more ways to reach me!`
                 },
 
                 availability: () =>
