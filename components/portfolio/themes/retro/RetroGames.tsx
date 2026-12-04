@@ -74,7 +74,8 @@ function RetroGamesSection({ onPlay }: RetroGamesProps) {
         </div>
       </div>
 
-      <div className="mx-auto flex max-w-[600px] flex-wrap justify-center gap-x-5 gap-y-7 px-1 pb-2 sm:gap-x-7 sm:gap-y-9">
+      {/* 2 per row on phones, 3 on tablets and laptops, 5 on wide screens (5 + 4). */}
+      <div className="mx-auto flex max-w-[600px] flex-wrap justify-center gap-x-5 gap-y-7 px-1 pb-2 sm:gap-x-6 sm:gap-y-9 xl:max-w-none">
         {RETRO_GAMES.map((game, index) => (
           <motion.div
             key={game.id}

@@ -113,7 +113,6 @@
     "react-masonry-css": "^1.0.16",
     "react-resizable-panels": "latest",
     "react-responsive": "^10.0.1",
-    "react-spring": "^10.0.1",
     "recharts": "latest",
     "sonner": "latest",
     "tailwind-merge": "^2.5.5",

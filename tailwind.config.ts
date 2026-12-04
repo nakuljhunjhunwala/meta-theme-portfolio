@@ -58,19 +58,6 @@ const config: Config = {
           amber: "#ffbf00",
           red: "#ff0000",
         },
-        code: {
-          bg: "#1e1e1e",
-          "bg-light": "#2d2d30",
-          "bg-lighter": "#3e3e42",
-          blue: "#007acc",
-          "blue-light": "#0891b2",
-          "blue-dark": "#0e7490",
-        },
-        glass: {
-          white: "rgba(255, 255, 255, 0.1)",
-          "white-light": "rgba(255, 255, 255, 0.2)",
-          "white-dark": "rgba(255, 255, 255, 0.05)",
-        },
         terminal: {
           green: "#00ff00",
           "green-dark": "#00cc00",

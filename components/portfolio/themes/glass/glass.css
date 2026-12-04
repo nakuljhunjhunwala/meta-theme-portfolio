@@ -1,0 +1,337 @@
+/* Glass theme: "Liquid Glass". Everything is scoped under .glass-root and prefixed gl-.
+
+   The page is one calm, near-black screen with a single soft light behind the hero.
+   Content sits in clear glass cards that do NOT blur, so scrolling stays cheap. Only the
+   dock, the name pill, the theme menu and the open project sheet blur what is behind them.
+   Colour is used for two things only: links (blue) and "current" status (green). */
+
+.glass-root{
+  color-scheme:dark;
+  --base:#02030a;
+  --ink:#f5f5f7;
+  --ink-2:rgba(245,245,247,.80);
+  --ink-3:rgba(245,245,247,.58);
+  --hair:rgba(255,255,255,.12);
+  --accent:#2997ff;
+  --ok:#30d158;
+  --card:rgba(255,255,255,.045);      /* glass body */
+  --chip:rgba(255,255,255,.075);
+  --edge:rgba(255,255,255,.42);       /* bright top edge of glass */
+  --rim:rgba(255,255,255,.10);
+  --sheen:rgba(255,255,255,.10);
+  --depth:rgba(0,0,0,.55);            /* shadow under glass */
+  --lip:rgba(0,0,0,.50);              /* dark lip inside a droplet */
+  --pool:rgba(255,255,255,.50);       /* light pooled at the bottom of a droplet */
+  --live:rgba(28,28,32,.52);          /* tint of the controls that blur */
+  --sheet:rgba(24,24,28,.74);
+  --solid:#f5f5f7; --on-solid:#1d1d1f;
+  --glow-1:rgba(45,105,255,.36); --glow-2:rgba(120,90,255,.12);
+  --orb-a:#1c2858; --orb-b:#04050e;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",var(--font-inter),system-ui,"Segoe UI",sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --r-card:28px;
+  --dock-item:64px;
+  --mx:-999px; --my:-999px;           /* pointer position for the highlight, set by usePointerGlow */
+
+  position:relative;isolation:isolate;min-height:100vh;min-height:100dvh;overflow-x:clip;
+  background:var(--base);color:var(--ink);font:400 17px/1.47 var(--font);letter-spacing:-.011em;-webkit-font-smoothing:antialiased;
+}
+html:has(.glass-root){scroll-behavior:smooth;scroll-padding-top:84px}
+body:has(.glass-root){background:#02030a}
+.glass-root h1,.glass-root h2,.glass-root h3{text-wrap:balance}
+.glass-root :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:10px}
+.gl-ico{width:1.2em;height:1.2em;flex:none}
+
+/* ---------- backdrop: fixed, never repaints on scroll ---------- */
+.gl-wall{position:fixed;inset:0;z-index:-1;overflow:hidden;transform:translateZ(0);
+  background:
+    radial-gradient(70vmax 46vmax at 50% -6%, var(--glow-1), transparent 68%),
+    radial-gradient(50vmax 40vmax at 88% 104%, var(--glow-2), transparent 70%),
+    var(--base)}
+/* two quiet spheres and two hairline rings: just enough detail for glass to bend */
+.gl-wall i{position:absolute;border-radius:50%}
+.gl-wall i:nth-child(1){width:38vmax;height:38vmax;left:62%;top:-17vmax;background:radial-gradient(circle at 34% 30%,var(--orb-a),var(--orb-b) 72%);opacity:.9}
+.gl-wall i:nth-child(2){width:24vmax;height:24vmax;left:-9vmax;top:44%;background:radial-gradient(circle at 36% 30%,var(--orb-a),var(--orb-b) 74%);opacity:.75}
+.gl-wall i:nth-child(3){display:none}
+.gl-wall i:nth-child(4){width:46vmax;height:46vmax;left:24%;bottom:-31vmax;box-shadow:inset 0 0 0 1px var(--hair)}
+.gl-wall i:nth-child(5){width:9vmax;height:9vmax;left:29%;top:17%;box-shadow:inset 0 0 0 1px var(--hair)}
+.gl-wall::after{content:"";position:absolute;inset:0;opacity:.10;mix-blend-mode:soft-light;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.9'/%3E%3C/svg%3E")}
+
+/* ---------- the glass ---------- */
+/* Card: clear glass. No live blur, so a page full of them costs nothing while scrolling. */
+.gl-glass{position:relative;isolation:isolate;border-radius:var(--r-card);
+  background:linear-gradient(165deg,var(--sheen),transparent 38%),var(--card);
+  box-shadow:
+    inset 0 1px 0 var(--edge),                  /* bright top edge */
+    inset 0 0 0 1px var(--rim),                 /* rim */
+    inset 0 -18px 26px -20px var(--lip),        /* thickness at the bottom */
+    0 24px 48px -18px var(--depth),
+    0 2px 6px -2px var(--depth)}
+/* highlight that follows the pointer; fixed attachment means no per-card maths */
+.gl-glass::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(circle 320px at var(--mx) var(--my),var(--sheen),transparent 70%) fixed}
+@media (hover:none){.gl-glass::before{display:none}}
+
+/* Live glass: the few controls that float over moving content. */
+.gl-glass-live{-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
+  background:linear-gradient(165deg,var(--sheen),transparent 45%),var(--live)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .gl-glass-live{background:var(--sheet)}
+}
+
+/* Droplet: a clear bead of water. Dark under the top lip, bright where light pools at the
+   bottom, and one sharp glint. No colour of its own. */
+.gl-drop{position:relative;isolation:isolate;border-radius:50%;
+  background:radial-gradient(circle at 50% 122%,var(--pool),transparent 58%),var(--card);
+  box-shadow:
+    inset 0 12px 16px -8px var(--lip),
+    inset 0 -8px 12px -5px var(--pool),
+    inset 0 0 0 1px var(--rim),
+    0 18px 26px -14px var(--depth)}
+.gl-drop::before{content:"";position:absolute;left:19%;top:12%;width:24%;height:13%;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,0));transform:rotate(-28deg)}
+
+.gl-pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 20px;border-radius:999px;font-weight:600;font-size:15px;white-space:nowrap;
+  transition:transform .2s var(--ease)}
+.gl-pill:hover{transform:translateY(-2px)}
+.gl-pill:active{transform:scale(.96)}
+.gl-pill-solid{background:var(--solid);color:var(--on-solid);box-shadow:0 10px 24px -10px var(--depth)}
+.gl-pill-link{min-height:0;padding:0;color:var(--accent);font-weight:500;font-size:17px}
+.gl-pill-link:hover{transform:none;text-decoration:underline}
+.gl-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:500;color:var(--ink-2);
+  background:var(--chip);box-shadow:inset 0 0 0 1px var(--rim)}
+.gl-chip b{font-weight:600;color:var(--ink)}
+.gl-chip small{font-size:12px;color:var(--ink-3)}
+
+/* ---------- page frame ---------- */
+.gl-page{max-width:1080px;margin:0 auto;padding:0 22px 170px;display:flex;flex-direction:column;gap:140px}
+.gl-section{display:flex;flex-direction:column;gap:36px;scroll-margin-top:84px}
+.gl-head{display:flex;flex-direction:column;gap:10px;max-width:720px}
+.gl-eyebrow{font-size:17px;font-weight:600;color:var(--ink-3)}
+.gl-head h2{font-size:clamp(34px,5.4vw,56px);font-weight:700;letter-spacing:-.03em;line-height:1.07}
+.gl-head p{color:var(--ink-2);font-size:clamp(17px,2vw,21px);line-height:1.38}
+
+/* top pill */
+.gl-top{position:fixed;top:14px;left:0;right:0;z-index:40;display:flex;justify-content:space-between;gap:12px;padding:0 16px;pointer-events:none}
+.gl-top > *{pointer-events:auto}
+.gl-me{display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 16px 0 6px;font-weight:600;font-size:15px}
+.gl-me img{width:34px;height:34px;border-radius:50%;object-fit:cover;}
+.gl-me .gl-dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.gl-me span.gl-av{color:var(--ink-2);font-weight:500}
+.gl-round{width:46px;height:46px;display:grid;place-items:center;border-radius:50%}
+.gl-top .gl-glass,.gl-dock.gl-glass{border-radius:999px}
+
+/* ---------- hero ---------- */
+.gl-hero{padding-top:132px;align-items:center;text-align:center;gap:24px}
+.gl-photo{width:136px;height:136px;padding:7px;border-radius:50%}
+.gl-photo img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.gl-photo.gl-drop::before{left:14%;top:8%;z-index:1}
+.gl-hero h1{font-size:clamp(44px,8vw,88px);font-weight:700;letter-spacing:-.04em;line-height:1.02}
+.gl-role{display:flex;flex-wrap:wrap;justify-content:center;column-gap:14px;font-size:clamp(19px,2.4vw,26px);font-weight:500;color:var(--ink)}
+.gl-role span + span{padding-left:14px;border-left:1px solid var(--ink-3)}
+.gl-tagline{max-width:54ch;color:var(--ink-3);font-size:clamp(17px,2vw,19px)}
+.gl-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 26px;margin-top:6px}
+.gl-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:26px;margin-top:34px}
+.gl-stat{width:132px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px;text-align:center}
+.gl-stat b{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.gl-stat span{font-size:12px;line-height:1.25;color:var(--ink-2);max-width:11ch}
+
+/* ---------- about ---------- */
+.gl-about{display:grid;grid-template-columns:1.35fr 1fr;gap:22px}
+.gl-card{padding:32px}
+.gl-card h3{font-size:21px;font-weight:600;letter-spacing:-.015em}
+.gl-bio{display:flex;flex-direction:column;gap:14px;color:var(--ink-2);font-size:17px}
+.gl-facts{display:flex;flex-direction:column}
+.gl-facts li{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid var(--hair);font-size:16px}
+.gl-facts li:last-child{border-bottom:0;padding-bottom:0}
+.gl-facts li:first-child{padding-top:0}
+.gl-facts span{color:var(--ink-3)}
+.gl-facts b{font-weight:600;text-align:right}
+
+/* ---------- experience ---------- */
+.gl-line{position:relative;display:flex;flex-direction:column;gap:20px;padding-left:34px}
+.gl-line::before{content:"";position:absolute;left:10px;top:12px;bottom:12px;width:2px;border-radius:2px;background:var(--hair)}
+.gl-job{display:flex;flex-direction:column;gap:12px}
+.gl-job::after{content:"";position:absolute;left:-31px;top:30px;width:16px;height:16px;border-radius:50%;
+  background:var(--base);box-shadow:inset 0 0 0 2px var(--ink-3)}
+.gl-job.gl-now::after{background:var(--ok);box-shadow:none}
+.gl-job-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px}
+.gl-job-top h3{font-size:22px}
+.gl-job-top h3 span{font-weight:500;color:var(--ink-2)}
+.gl-when{font-size:14px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gl-when em{font-style:normal;color:var(--ok);font-weight:600}
+.gl-job p{color:var(--ink-2)}
+.gl-job ul.gl-points{display:flex;flex-direction:column;gap:6px;color:var(--ink-2);font-size:15px}
+.gl-points li{padding-left:18px;position:relative}
+.gl-points li::before{content:"";position:absolute;left:2px;top:.66em;width:5px;height:5px;border-radius:50%;background:var(--ink-3)}
+.gl-chips{display:flex;flex-wrap:wrap;gap:7px}
+.gl-duo{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.gl-mini{display:flex;flex-direction:column;gap:14px}
+.gl-mini li{display:flex;flex-direction:column;gap:1px}
+.gl-mini li b{font-weight:600}
+.gl-mini li span{font-size:14px;color:var(--ink-3)}
+.gl-mini a{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:500;color:var(--accent)}
+
+/* ---------- skills ---------- */
+.gl-skills{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.gl-skills .gl-card{display:flex;flex-direction:column;gap:14px;padding:24px}
+.gl-skills .gl-wide{grid-column:span 2}
+
+/* ---------- projects ---------- */
+.gl-projects{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.gl-proj{display:flex;flex-direction:column;gap:12px;padding:30px;min-height:250px;text-align:left;transition:transform .25s var(--ease)}
+.gl-proj:hover,.gl-proj:focus-visible{transform:translateY(-5px)}
+.gl-proj:active{transform:scale(.985)}
+.gl-proj .gl-kind{font-size:14px;font-weight:600;color:var(--ink-3)}
+.gl-proj h3{font-size:24px;line-height:1.15;letter-spacing:-.02em}
+.gl-proj p{color:var(--ink-2);font-size:15px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.gl-proj .gl-more{margin-top:auto;padding-top:6px;display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:500;color:var(--accent)}
+
+/* ---------- travel ---------- */
+.gl-travel{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.gl-travel .gl-card{display:flex;flex-direction:column;gap:16px}
+.gl-count{display:flex;align-items:baseline;gap:10px}
+.gl-count b{font-size:56px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.gl-count span{color:var(--ink-2)}
+.gl-places{display:flex;flex-wrap:wrap;gap:8px}
+.gl-place{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:999px;font-size:14px;font-weight:500;
+  background:var(--chip);box-shadow:inset 0 0 0 1px var(--rim)}
+.gl-place::before{content:"";width:12px;height:12px;border-radius:50%;flex:none;
+  box-shadow:inset 0 3px 3px -1px var(--lip),inset 0 -2px 3px -1px var(--pool),inset 0 0 0 1px var(--ink-3)}
+.gl-place.gl-done::before{background:var(--ok);box-shadow:none}
+.gl-goals{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px;font-size:15px;color:var(--ink-2)}
+.gl-goals li{display:flex;gap:10px;align-items:flex-start}
+.gl-goals li::before{content:"";margin-top:.38em;width:12px;height:12px;border-radius:50%;flex:none;
+  box-shadow:inset 0 3px 3px -1px var(--lip),inset 0 -2px 3px -1px var(--pool),inset 0 0 0 1px var(--ink-3)}
+.gl-goals li.gl-done{color:var(--ink)}
+.gl-goals li.gl-done::before{background:var(--ok);box-shadow:none}
+.gl-span2{grid-column:span 2}
+.gl-card-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+
+/* ---------- contact ---------- */
+.gl-contact{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.gl-reach{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:22px;text-align:left;transition:transform .25s var(--ease)}
+.gl-reach:hover,.gl-reach:focus-visible{transform:translateY(-5px)}
+.gl-reach:active{transform:scale(.97)}
+.gl-reach .gl-bead{width:48px;height:48px;display:grid;place-items:center}
+.gl-reach .gl-bead .gl-ico{width:22px;height:22px;position:relative;z-index:1}
+.gl-reach b{font-size:17px}
+.gl-reach span{font-size:14px;color:var(--ink-3)}
+
+/* ---------- dock ---------- */
+.gl-dock-wrap{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));z-index:50;display:flex;justify-content:center;padding:0 10px;pointer-events:none}
+.gl-dock{pointer-events:auto;display:flex;align-items:center;gap:4px;padding:6px}
+.gl-dock nav{position:relative;display:flex}
+.gl-dock a,.gl-dock .gl-tool{position:relative;z-index:1;width:var(--dock-item);height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:999px;font-size:11px;font-weight:600;color:var(--ink-2);transition:color .2s}
+.gl-dock a .gl-ico,.gl-dock .gl-tool .gl-ico{width:20px;height:20px}
+.gl-dock a[aria-current="true"]{color:var(--ink)}
+.gl-dock a:hover,.gl-dock .gl-tool:hover{color:var(--ink)}
+/* the smaller droplet that slides under the current item */
+.gl-dock .gl-bead{position:absolute;left:0;top:0;width:var(--dock-item);height:52px;border-radius:999px;transform:translateX(calc(var(--i,0) * var(--dock-item)));transition:transform .45s var(--ease);
+  background:radial-gradient(ellipse at 50% 135%,var(--pool),transparent 62%),var(--chip);
+  box-shadow:inset 0 6px 8px -5px var(--lip),inset 0 -4px 7px -4px var(--pool),inset 0 0 0 1px var(--rim)}
+.gl-dock .gl-sep{width:1px;height:26px;background:var(--hair);margin:0 4px}
+
+/* ---------- project sheet ---------- */
+.gl-dialog{border:0;padding:0;background:none;color:inherit;max-width:none;max-height:none;margin:auto}
+/* The page behind an open sheet does not scroll. */
+html:has(.gl-dialog[open]){overflow:hidden}
+.gl-dialog::backdrop{background:rgba(0,0,0,.5)}
+.gl-sheet{width:min(680px,calc(100vw - 24px));max-height:min(86vh,760px);overflow:auto;padding:30px;display:flex;flex-direction:column;gap:18px;border-radius:32px;
+  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  background:linear-gradient(165deg,var(--sheen),transparent 40%),var(--sheet)}
+.gl-sheet h3{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.15;padding-right:44px}
+.gl-sheet .gl-sub{color:var(--ink-2)}
+.gl-sheet p{color:var(--ink-2)}
+.gl-sheet .gl-x{position:absolute;top:18px;right:18px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--chip);box-shadow:inset 0 0 0 1px var(--rim)}
+.gl-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.gl-metrics li{padding:16px;border-radius:18px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--rim)}
+.gl-metrics b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.gl-metrics span{font-size:13px;color:var(--ink-3)}
+.gl-sheet h4{margin:6px 0 -6px;font-size:14px;font-weight:600;color:var(--ink-3)}
+.gl-sheet .gl-links{display:flex;flex-wrap:wrap;gap:10px}
+
+/* ---------- the water droplet: a real lens you can drag and flick ----------
+   It holds a second, enlarged copy of the page, so it magnifies whatever is under it in every
+   browser. Chrome, Edge and Android also bend the image at its rim. */
+.gl-lens{--d:176px;position:fixed;left:0;top:0;z-index:30;width:var(--d);height:var(--d);border-radius:50%;touch-action:none;cursor:grab;will-change:transform;
+  box-shadow:0 26px 34px -14px var(--depth),0 44px 46px -26px rgba(255,255,255,.22)}
+.gl-lens.gl-is-held{cursor:grabbing}
+.gl-lens.gl-is-off{display:none}
+.gl-lens-view{position:absolute;inset:0;border-radius:50%;overflow:hidden;contain:strict;background:var(--base)}
+.gl-lens-bend{position:absolute;inset:0;overflow:hidden;background:var(--base)}
+.gl-lens-wall,.gl-lens-page{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+.gl-lens-wall .gl-wall{position:absolute;z-index:0}
+.gl-lens-page *{animation:none !important}
+.gl-lens-page .gl-glass::before{display:none}
+/* water shading on top of the magnified image */
+.gl-lens::before{content:"";position:absolute;inset:0;z-index:1;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 50% 118%,rgba(255,255,255,.30),transparent 46%);
+  box-shadow:inset 0 16px 22px -10px rgba(0,0,0,.55),inset 0 -12px 18px -8px rgba(255,255,255,.60),inset 0 0 0 1px rgba(255,255,255,.28),inset 0 0 22px rgba(255,255,255,.10)}
+.gl-lens::after{content:"";position:absolute;z-index:2;left:18%;top:11%;width:26%;height:14%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,0));transform:rotate(-28deg)}
+.gl-lens-hint{position:absolute;z-index:3;left:50%;top:calc(100% + 12px);transform:translateX(-50%);padding:5px 12px;border-radius:999px;white-space:nowrap;font-size:13px;font-weight:500;color:var(--on-solid);background:var(--solid);pointer-events:none;transition:opacity .3s}
+.gl-lens.gl-was-moved .gl-lens-hint{opacity:0}
+
+/* one entrance for the hero only; everything else is visible at rest */
+/* ---------- theme list (opens above the dock) ---------- */
+.gl-dock-box{position:relative;pointer-events:auto}
+.gl-menu{position:absolute;right:0;bottom:calc(100% + 10px);width:min(264px,calc(100vw - 20px));padding:14px 8px 8px;border-radius:24px;animation:gl-rise .25s var(--ease) both}
+.gl-menu .gl-eyebrow{margin:0 0 6px;padding:0 12px}
+.gl-menu ul{list-style:none;margin:0;padding:0}
+.gl-menu a{position:relative;z-index:1;display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;border-radius:14px;font-size:15px;font-weight:500;color:var(--ink-2);text-decoration:none;transition:background .2s,color .2s}
+.gl-menu a:hover,.gl-menu a:focus-visible{background:var(--chip);color:var(--ink)}
+.gl-menu a[aria-current="true"]{color:var(--ink)}
+.gl-menu small{margin-left:auto;font-size:12px;color:var(--ink-3)}
+.gl-menu .gl-menu-home{margin-top:6px;border-top:1px solid var(--hair);border-radius:0 0 14px 14px;color:var(--accent)}
+
+/* ---------- travel map ---------- */
+.gl-map{margin:18px 0 6px;border-radius:18px;overflow:hidden;color:var(--ink-2)}
+
+@keyframes gl-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.gl-hero > *{animation:gl-rise .6s var(--ease) both}
+.gl-hero > :nth-child(2){animation-delay:.05s}.gl-hero > :nth-child(3){animation-delay:.1s}.gl-hero > :nth-child(4){animation-delay:.14s}.gl-hero > :nth-child(5){animation-delay:.18s}.gl-hero > :nth-child(6){animation-delay:.24s}
+
+/* ---------- responsive ---------- */
+@media (max-width:900px){
+  .gl-about,.gl-duo,.gl-travel{grid-template-columns:1fr}
+  .gl-span2{grid-column:auto}
+  .gl-skills,.gl-projects{grid-template-columns:1fr 1fr}
+  .gl-skills .gl-wide{grid-column:span 2}
+  .gl-contact{grid-template-columns:1fr 1fr}
+}
+@media (max-width:600px){
+  .glass-root{--dock-item:50px;--r-card:24px}
+  .gl-page{padding:0 18px 140px;gap:96px}
+  .gl-hero{padding-top:104px;gap:18px}
+  .gl-photo{width:112px;height:112px;padding:6px}
+  .gl-role{flex-direction:column}
+  .gl-role span + span{padding-left:0;border-left:0}
+    .gl-stats{gap:16px;margin-top:22px}
+  .gl-stat{width:104px;height:104px}
+  .gl-stat b{font-size:24px}
+  .gl-stat span{font-size:11px}
+  .gl-card{padding:24px}
+  .gl-proj{padding:24px;min-height:0}
+  .gl-skills,.gl-projects{grid-template-columns:1fr}
+  .gl-skills .gl-wide{grid-column:auto}
+  .gl-goals{grid-template-columns:1fr}
+  .gl-line{padding-left:28px}
+  .gl-line::before{left:7px}
+  .gl-job::after{left:-28px}
+  .gl-me span.gl-av{display:none}
+  .gl-dock{padding:5px}
+  .gl-dock a,.gl-dock .gl-tool{height:50px;font-size:10px}
+  .gl-dock .gl-bead{height:50px}
+  .gl-dock .gl-sep{margin:0 1px}
+  .gl-sheet{padding:24px 20px}
+  .gl-lens{--d:124px}
+}
+@media (prefers-reduced-motion:reduce){
+  html:has(.glass-root){scroll-behavior:auto}
+  .glass-root *,.glass-root *::before,.glass-root *::after{animation:none !important;transition:none !important}
+}
+@media (prefers-reduced-transparency:reduce){
+  .gl-glass-live,.gl-sheet{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--sheet)}
+}
