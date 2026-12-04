@@ -5,7 +5,9 @@ import { usePortfolioStore } from "@/stores/portfolioStore"
 import ThemePortfolio from "@/components/portfolio/ThemePortfolio"
 import EnsureInitialized from "@/components/common/EnsureInitialized"
 
-export function ThemeView({ theme }: { theme: "retro" | "code" | "glass" | "terminal" | "neuro" | "brutal" }) {
+const noop = () => {}
+
+export function ThemeView({ theme }: { theme: "retro" | "code" | "glass" | "terminal" | "neuro" | "brutal" | "arcade" }) {
   const setTheme = usePortfolioStore((s) => s.setTheme)
 
   useEffect(() => {
@@ -14,7 +16,7 @@ export function ThemeView({ theme }: { theme: "retro" | "code" | "glass" | "term
 
   return (
     <EnsureInitialized>
-      <ThemePortfolio onBackToLanding={() => {}} />
+      <ThemePortfolio theme={theme} onBackToLanding={noop} />
     </EnsureInitialized>
   )
 }

@@ -4,7 +4,7 @@ import { ThemeView } from "./view"
 import { getMetadataBase, getThemeJsonLd, getThemeBreadcrumbJsonLd } from "@/lib/seo"
 import { personalInfo } from "@/constants/portfolio"
 
-const validThemes = ["retro", "code", "glass", "terminal", "neuro", "brutal"] as const
+const validThemes = ["retro", "code", "glass", "terminal", "neuro", "brutal", "arcade"] as const
 type ThemeParam = (typeof validThemes)[number]
 
 export function generateStaticParams() {
@@ -45,6 +45,11 @@ export async function generateMetadata({ params }: { params: Promise<{ theme: st
       title: `${personalInfo.name} – Neo-Brutalism Portfolio`,
       description: "Bold neo-brutalist portfolio with thick borders, high contrast design, and raw aesthetic showcasing modern frontend expertise and bold design choices.",
       keywords: ["neo-brutalism", "brutalist design", "bold design", "high contrast", "modern portfolio", "UI design", "frontend portfolio", "contemporary design", "bold borders"]
+    },
+    arcade: {
+      title: `${personalInfo.name} – Arcade Portfolio`,
+      description: "Pastel pixel-art arcade portfolio: projects load as cartridges, skills fill up like power meters, and a pocket console runs a playable game, all fast and keyboard friendly.",
+      keywords: ["arcade portfolio", "pixel art", "interactive portfolio", "cartridges", "handheld console", "browser game", "frontend portfolio", "accessible design"]
     }
   }
 

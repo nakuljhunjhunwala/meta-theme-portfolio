@@ -14,6 +14,7 @@ export default function ChatBubble() {
       <AnimatePresence>
         {!chat.isOpen && (
           <motion.div
+            data-ask-ai
             className="fixed bottom-6 left-0 right-0 z-[9998] flex justify-center pointer-events-none"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -21,6 +22,7 @@ export default function ChatBubble() {
           >
             <motion.button
               onClick={chat.toggleOpen}
+              aria-label="Ask AI"
               className="pointer-events-auto flex items-center gap-2.5 px-6 py-3 rounded-full
                 bg-gradient-to-r from-indigo-500 via-violet-500 to-purple-500
                 text-white text-sm font-semibold tracking-wide
@@ -49,7 +51,7 @@ export default function ChatBubble() {
               />
 
               <Sparkles size={18} className="relative z-10" />
-              <span className="relative z-10">Ask AI</span>
+              <span data-ask-ai-label className="relative z-10">Ask AI</span>
 
               {chat.hasUnread && (
                 <motion.span

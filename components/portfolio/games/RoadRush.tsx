@@ -4,13 +4,35 @@ import type React from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { playTone } from "@/lib/audio"
+import { isNotGameKey, isSpaceOnButton } from "./keyboard"
 
 // Mobile-first, pixel-styled top-down lane runner.
-// Optimized with a single rAF game loop and lightweight DOM.
+// One requestAnimationFrame loop that only runs while the game is being played.
 
 const GAME_WIDTH = 360
 const GAME_HEIGHT = 640
 const LANE_COUNT = 3
+
+const CAR_WIDTH = 72
+const CAR_HEIGHT = 110
+const COIN_SIZE = 36
+const PLAYER_Y = GAME_HEIGHT - CAR_HEIGHT - 26
+
+const START_SPEED = 3.6
+const MAX_SPEED = 6.5
+const PX_PER_MS = 0.06 // obstacle speed × this = pixels moved per millisecond
+const START_SPAWN_MS = 900
+const MIN_SPAWN_MS = 520
+const SPAWN_RETRY_MS = 150
+const BOOST_SCALE = 1.65
+const BOOST_MS = 900
+const CAR_GAP = 24 // minimum space between two cars in the same lane
+const HITBOX_INSET = 6 // forgiving collisions: bumpers may touch
+const DODGE_MARGIN_MS = 220 // time the player needs to slip between two cars
+const ESCAPE_CHECK_STEP_MS = 50
+const POINTS_PER_PASS = 5
+const POINTS_PER_COIN = 10
+const HIGH_SCORE_KEY = "roadrush-high"
 
 type ObstacleType = "car" | "coin"
 
@@ -24,6 +46,21 @@ interface Obstacle {
   passed?: boolean
 }
 
+const laneToX = (lane: number) => {
+  const laneWidth = GAME_WIDTH / LANE_COUNT
+  const x = lane * laneWidth + laneWidth / 2 - CAR_WIDTH / 2
+  return Math.max(0, Math.min(x, GAME_WIDTH - CAR_WIDTH))
+}
+
+const rectsOverlap = (ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number): boolean =>
+  ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by
+
+/** The time window (ms from now) during which a car overlaps the player's row. */
+const dangerWindow = (y: number, speed: number): [number, number] => {
+  const pxPerMs = speed * PX_PER_MS
+  return [(PLAYER_Y - CAR_HEIGHT - y) / pxPerMs - DODGE_MARGIN_MS, (PLAYER_Y + CAR_HEIGHT - y) / pxPerMs + DODGE_MARGIN_MS]
+}
+
 const RoadRush: React.FC = () => {
   const [isClient, setIsClient] = useState(false)
   const [gameStarted, setGameStarted] = useState(false)
@@ -34,217 +71,260 @@ const RoadRush: React.FC = () => {
   const [highScore, setHighScore] = useState(0)
   const [playerLane, setPlayerLane] = useState(1)
   const [boosting, setBoosting] = useState(false)
-
-  const gameLoopRef = useRef<number | null>(null)
-  const lastTimeRef = useRef<number>(0)
-  const spawnTimerRef = useRef<number>(0)
-  const spawnIntervalRef = useRef<number>(900)
-  const nextIdRef = useRef<number>(1)
-  const speedBaseRef = useRef<number>(3.6) // base speed in px/ms
-  const speedScaleRef = useRef<number>(1)
-  const stripeOffsetRef = useRef<number>(0)
-
-  const obstaclesRef = useRef<Obstacle[]>([])
   const [obstacles, setObstacles] = useState<Obstacle[]>([])
 
-  // Derived sizes (expressed in percents in render)
-  const carWidth = 72
-  const carHeight = 110
-  const coinSize = 36
-  const playerY = GAME_HEIGHT - carHeight - 26
+  // Live game values. The loop reads these, so it never works from a stale render.
+  const obstaclesRef = useRef<Obstacle[]>([])
+  const scoreRef = useRef(0)
+  const highScoreRef = useRef(0)
+  const playerLaneRef = useRef(1)
+  const spawnTimerRef = useRef(0)
+  const spawnIntervalRef = useRef(START_SPAWN_MS)
+  const nextIdRef = useRef(1)
+  const speedBaseRef = useRef(START_SPEED)
+  const speedScaleRef = useRef(1)
+  const stripeOffsetRef = useRef(0)
+  const boostTimerRef = useRef<number | null>(null)
+  const lastTouchRef = useRef(0)
 
-  // Audio cues (Mario-ish simple tones)
+  // Kept under their old names for the markup below
+  const carWidth = CAR_WIDTH
+  const carHeight = CAR_HEIGHT
+  const coinSize = COIN_SIZE
+  const playerY = PLAYER_Y
+
+  const isRunning = gameStarted && !isPaused && !gameOver
+
   const sStart = useCallback(() => playTone(420, 110, 0.05, "sine"), [])
-  const sMove = useCallback(() => playTone(360, 70, 0.04, "sine"), [])
-  const sCoin = useCallback(() => playTone(560, 90, 0.05, "sine"), [])
-  const sCrash = useCallback(() => playTone(240, 240, 0.06, "sine"), [])
-  const sBoost = useCallback(() => playTone(520, 100, 0.05, "square"), [])
-  const sPauseResume = useCallback((resume: boolean) => playTone(resume ? 360 : 280, 80, 0.04, "sine"), [])
 
-  const laneToX = (lane: number) => {
-    const laneWidth = GAME_WIDTH / LANE_COUNT
-    const x = lane * laneWidth + laneWidth / 2 - carWidth / 2
-    return Math.max(0, Math.min(x, GAME_WIDTH - carWidth))
-  }
+  const endBoost = useCallback(() => {
+    if (boostTimerRef.current !== null) window.clearTimeout(boostTimerRef.current)
+    boostTimerRef.current = null
+    speedScaleRef.current = 1
+    setBoosting(false)
+  }, [])
 
   const resetGame = useCallback(() => {
+    endBoost()
     setGameStarted(false)
     setGameOver(false)
     setIsPaused(false)
     setScore(0)
     setPlayerLane(1)
-    setBoosting(false)
-    obstaclesRef.current = []
     setObstacles([])
+    obstaclesRef.current = []
+    scoreRef.current = 0
+    playerLaneRef.current = 1
     spawnTimerRef.current = 0
-    spawnIntervalRef.current = 900
-    speedBaseRef.current = 3.6
-    speedScaleRef.current = 1
+    spawnIntervalRef.current = START_SPAWN_MS
+    speedBaseRef.current = START_SPEED
     stripeOffsetRef.current = 0
     nextIdRef.current = 1
-  }, [])
+  }, [endBoost])
 
   useEffect(() => {
     setIsClient(true)
-    resetGame()
-    const saved = localStorage.getItem("roadrush-high")
-    if (saved) setHighScore(parseInt(saved, 10))
-  }, [resetGame])
+    try {
+      const saved = Number.parseInt(localStorage.getItem(HIGH_SCORE_KEY) ?? "", 10)
+      if (Number.isFinite(saved)) {
+        highScoreRef.current = saved
+        setHighScore(saved)
+      }
+    } catch {
+      // Storage can be blocked (private mode); the game works without a saved high score.
+    }
+    return endBoost // clears a running boost timer when the game is closed
+  }, [endBoost])
 
   const startGame = useCallback(() => {
-    if (!gameStarted) {
-      setGameStarted(true)
-      sStart()
-    }
-  }, [gameStarted, sStart])
+    if (gameStarted || gameOver) return
+    setGameStarted(true)
+    sStart()
+  }, [gameStarted, gameOver, sStart])
+
+  /** Fresh run, used by the START button on the start and crash screens. */
+  const restartGame = useCallback(() => {
+    resetGame()
+    setGameStarted(true)
+    sStart()
+  }, [resetGame, sStart])
 
   const togglePause = useCallback(() => {
-    if (gameStarted && !gameOver) {
-      setIsPaused((p) => {
-        sPauseResume(p)
-        return !p
-      })
-    }
-  }, [gameStarted, gameOver, sPauseResume])
+    if (!gameStarted || gameOver) return
+    playTone(isPaused ? 360 : 280, 80, 0.04, "sine")
+    setIsPaused(!isPaused)
+  }, [gameStarted, gameOver, isPaused])
 
   const doBoost = useCallback(() => {
-    if (!gameStarted || gameOver) return
-    if (boosting) return
+    if (!isRunning || boostTimerRef.current !== null) return
     setBoosting(true)
-    sBoost()
-    speedScaleRef.current = 1.65
-    setTimeout(() => {
-      speedScaleRef.current = 1
-      setBoosting(false)
-    }, 900)
-  }, [gameStarted, gameOver, boosting, sBoost])
+    playTone(520, 100, 0.05, "square")
+    speedScaleRef.current = BOOST_SCALE
+    boostTimerRef.current = window.setTimeout(endBoost, BOOST_MS)
+  }, [isRunning, endBoost])
 
-  const moveLeft = useCallback(() => {
-    if (!gameStarted) return startGame()
-    if (gameOver || isPaused) return
-    setPlayerLane((l) => {
-      const nl = Math.max(0, l - 1)
-      if (nl !== l) sMove()
-      return nl
-    })
-  }, [gameOver, isPaused, sMove, startGame, gameStarted])
+  const changeLane = useCallback((step: -1 | 1) => {
+    if (!gameStarted && !gameOver) return startGame()
+    if (!isRunning) return
+    const lane = Math.max(0, Math.min(LANE_COUNT - 1, playerLaneRef.current + step))
+    if (lane === playerLaneRef.current) return
+    playerLaneRef.current = lane
+    setPlayerLane(lane)
+    playTone(360, 70, 0.04, "sine")
+  }, [gameStarted, gameOver, isRunning, startGame])
 
-  const moveRight = useCallback(() => {
-    if (!gameStarted) return startGame()
-    if (gameOver || isPaused) return
-    setPlayerLane((l) => {
-      const nl = Math.min(LANE_COUNT - 1, l + 1)
-      if (nl !== l) sMove()
-      return nl
-    })
-  }, [gameOver, isPaused, sMove, startGame, gameStarted])
-
-  const spawnObstacle = useCallback(() => {
-    // Weighted spawn: 80% cars, 20% coins
-    const isCoin = Math.random() < 0.2
-    const lane = Math.floor(Math.random() * LANE_COUNT)
-    const speedJitter = (Math.random() * 0.6 + 0.8)
-    const speed = speedBaseRef.current * (isCoin ? 0.9 : 1.0) * speedJitter
-    const o: Obstacle = {
-      id: nextIdRef.current++,
-      lane,
-      y: - (isCoin ? coinSize : carHeight) - 8,
-      type: isCoin ? "coin" : "car",
-      speed,
-      collected: false,
-      passed: false,
-    }
-    obstaclesRef.current = [...obstaclesRef.current, o]
-    setObstacles(obstaclesRef.current)
-  }, [])
-
-  const rectsOverlap = (ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number): boolean => {
-    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by
-  }
-
-  const gameLoop = useCallback((t?: number) => {
-    const now = t ?? performance.now()
-    const dtMs = Math.min(32, now - (lastTimeRef.current || now))
-    const dt = dtMs // in ms
-    lastTimeRef.current = now
-
-    if (!gameStarted || isPaused || gameOver) {
-      gameLoopRef.current = requestAnimationFrame(() => gameLoop(performance.now()))
-      return
-    }
-
-    // Move stripes for road illusion
-    stripeOffsetRef.current = (stripeOffsetRef.current + speedBaseRef.current * speedScaleRef.current * dt * 0.6) % 40
-
-    // Increase difficulty gradually
-    speedBaseRef.current = Math.min(6.5, speedBaseRef.current + dt * 0.00003)
-    spawnIntervalRef.current = Math.max(520, spawnIntervalRef.current - dt * 0.005)
-
-    // Spawn logic
-    spawnTimerRef.current += dt
-    if (spawnTimerRef.current >= spawnIntervalRef.current) {
-      spawnTimerRef.current = 0
-      spawnObstacle()
-    }
-
-    // Move obstacles and handle logic
-    const playerX = laneToX(playerLane)
-    const playerRect = { x: playerX, y: playerY, w: carWidth, h: carHeight }
-
-    let next = obstaclesRef.current
-      .map((o) => ({ ...o, y: o.y + o.speed * speedScaleRef.current * dt * 0.06 }))
-      .filter((o) => o.y < GAME_HEIGHT + 80)
-
-    // Score passing and coin collection
-    for (const o of next) {
-      if (o.type === "car") {
-        // Passing score
-        if (!o.passed && o.y > playerRect.y + playerRect.h) {
-          o.passed = true
-          setScore((s) => s + 5)
-        }
-        // Collision
-        const ox = laneToX(o.lane)
-        if (rectsOverlap(playerRect.x, playerRect.y, playerRect.w, playerRect.h, ox, o.y, carWidth, carHeight)) {
-          setGameOver(true)
-          setGameStarted(false)
-          if (score > highScore) {
-            setHighScore(score)
-            localStorage.setItem("roadrush-high", String(score))
-          }
-          sCrash()
-          break
-        }
-      } else if (o.type === "coin" && !o.collected) {
-        const ox = laneToX(o.lane) + carWidth / 2 - coinSize / 2
-        if (rectsOverlap(playerRect.x, playerRect.y, playerRect.w, playerRect.h, ox, o.y, coinSize, coinSize)) {
-          o.collected = true
-          setScore((s) => s + 10)
-          sCoin()
-        }
-      }
-    }
-
-    // Remove collected coins visually
-    next = next.filter((o) => !(o.type === "coin" && o.collected))
-
-    obstaclesRef.current = next
-    setObstacles(obstaclesRef.current)
-
-    gameLoopRef.current = requestAnimationFrame(() => gameLoop(performance.now()))
-  }, [gameStarted, isPaused, gameOver, playerLane, highScore, score, sCrash, sCoin])
+  const moveLeft = useCallback(() => changeLane(-1), [changeLane])
+  const moveRight = useCallback(() => changeLane(1), [changeLane])
 
   useEffect(() => {
-    lastTimeRef.current = performance.now()
-    gameLoopRef.current = requestAnimationFrame(() => gameLoop(performance.now()))
-    return () => {
-      if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current)
+    if (!isRunning) return
+
+    /**
+     * Plays the traffic forward and checks the player always has somewhere to be.
+     * The player starts in their current lane and may only step to a neighbouring
+     * lane that is clear at that moment, so a car is refused if it would box them in.
+     */
+    const playerCanSurvive = (traffic: Pick<Obstacle, "lane" | "y" | "speed">[]): boolean => {
+      const windows = traffic.map((car) => ({ lane: car.lane, window: dangerWindow(car.y, car.speed) }))
+      const lastDanger = Math.max(...windows.map((w) => w.window[1]))
+      const isBlocked = (lane: number, t: number) =>
+        windows.some((w) => w.lane === lane && t >= w.window[0] && t <= w.window[1])
+
+      let reachable = new Set([playerLaneRef.current])
+      for (let t = ESCAPE_CHECK_STEP_MS; t <= lastDanger; t += ESCAPE_CHECK_STEP_MS) {
+        const next = new Set<number>()
+        for (let lane = 0; lane < LANE_COUNT; lane++) {
+          const withinOneStep = reachable.has(lane) || reachable.has(lane - 1) || reachable.has(lane + 1)
+          if (withinOneStep && !isBlocked(lane, t)) next.add(lane)
+        }
+        if (next.size === 0) return false
+        reachable = next
+      }
+      return true
     }
-  }, [gameLoop])
+
+    /** Adds one car or coin. Returns false when no lane is currently fair to use. */
+    const spawnObstacle = (): boolean => {
+      const isCoin = Math.random() < 0.2 // 80% cars, 20% coins
+      const size = isCoin ? COIN_SIZE : CAR_HEIGHT
+      const speed = speedBaseRef.current * (isCoin ? 0.9 : 1) * (Math.random() * 0.4 + 0.8)
+      const startY = -size - 8
+      const cars = obstaclesRef.current.filter((o) => o.type === "car")
+
+      const lanes = Array.from({ length: LANE_COUNT }, (_, lane) => lane).sort(() => Math.random() - 0.5)
+      const lane = lanes.find((candidate) => {
+        // Needs clear room at the top of this lane
+        const crowded = obstaclesRef.current.some((o) => o.lane === candidate && o.y < startY + size + CAR_HEIGHT + CAR_GAP)
+        if (crowded) return false
+        if (isCoin) return true
+
+        return playerCanSurvive([...cars, { lane: candidate, y: startY, speed }])
+      })
+      if (lane === undefined) return false
+
+      obstaclesRef.current = [
+        ...obstaclesRef.current,
+        { id: nextIdRef.current++, lane, y: startY, type: isCoin ? "coin" : "car", speed, collected: false, passed: false },
+      ]
+      return true
+    }
+
+    const crash = () => {
+      endBoost()
+      setGameOver(true)
+      setGameStarted(false)
+      if (scoreRef.current > highScoreRef.current) {
+        highScoreRef.current = scoreRef.current
+        setHighScore(scoreRef.current)
+        try {
+          localStorage.setItem(HIGH_SCORE_KEY, String(scoreRef.current))
+        } catch {
+          // Storage can be blocked; the high score still shows for this visit.
+        }
+      }
+      playTone(240, 240, 0.06, "sine")
+    }
+
+    let crashed = false
+    let lastTime = performance.now()
+    let frameId = requestAnimationFrame(function gameLoop(now: number) {
+      const dt = Math.max(0, Math.min(32, now - lastTime)) // ms; capped so a slow frame cannot skip cars past the player
+      lastTime = now
+
+      // Move stripes for road illusion
+      stripeOffsetRef.current = (stripeOffsetRef.current + speedBaseRef.current * speedScaleRef.current * dt * 0.6) % 26
+
+      // Increase difficulty gradually
+      speedBaseRef.current = Math.min(MAX_SPEED, speedBaseRef.current + dt * 0.00003)
+      spawnIntervalRef.current = Math.max(MIN_SPAWN_MS, spawnIntervalRef.current - dt * 0.005)
+
+      spawnTimerRef.current += dt
+      if (spawnTimerRef.current >= spawnIntervalRef.current) {
+        // If no lane is fair right now, try again shortly instead of forcing one.
+        spawnTimerRef.current = spawnObstacle() ? 0 : spawnIntervalRef.current - SPAWN_RETRY_MS
+      }
+
+      const next = obstaclesRef.current
+        .map((o) => ({ ...o, y: o.y + o.speed * speedScaleRef.current * dt * PX_PER_MS }))
+        .filter((o) => o.y < GAME_HEIGHT + 80)
+
+      // A faster car slows down behind the car ahead instead of driving through it.
+      for (let lane = 0; lane < LANE_COUNT; lane++) {
+        const laneCars = next.filter((o) => o.type === "car" && o.lane === lane).sort((a, b) => b.y - a.y)
+        for (let i = 1; i < laneCars.length; i++) {
+          const limit = laneCars[i - 1].y - CAR_HEIGHT - CAR_GAP
+          if (laneCars[i].y > limit) {
+            laneCars[i].y = limit
+            laneCars[i].speed = laneCars[i - 1].speed
+          }
+        }
+      }
+
+      const playerX = laneToX(playerLaneRef.current)
+      let gained = 0
+      for (const o of next) {
+        if (o.type === "car") {
+          if (!o.passed && o.y > PLAYER_Y + CAR_HEIGHT) {
+            o.passed = true
+            gained += POINTS_PER_PASS
+          }
+          const hit = rectsOverlap(
+            playerX + HITBOX_INSET, PLAYER_Y + HITBOX_INSET, CAR_WIDTH - HITBOX_INSET * 2, CAR_HEIGHT - HITBOX_INSET * 2,
+            laneToX(o.lane) + HITBOX_INSET, o.y + HITBOX_INSET, CAR_WIDTH - HITBOX_INSET * 2, CAR_HEIGHT - HITBOX_INSET * 2
+          )
+          if (hit) {
+            crashed = true
+            break
+          }
+        } else if (!o.collected) {
+          const coinX = laneToX(o.lane) + CAR_WIDTH / 2 - COIN_SIZE / 2
+          if (rectsOverlap(playerX, PLAYER_Y, CAR_WIDTH, CAR_HEIGHT, coinX, o.y, COIN_SIZE, COIN_SIZE)) {
+            o.collected = true
+            gained += POINTS_PER_COIN
+            playTone(560, 90, 0.05, "sine")
+          }
+        }
+      }
+
+      if (gained > 0) {
+        scoreRef.current += gained
+        setScore(scoreRef.current)
+      }
+
+      obstaclesRef.current = next.filter((o) => !o.collected)
+      setObstacles(obstaclesRef.current)
+
+      if (crashed) crash()
+      else frameId = requestAnimationFrame(gameLoop)
+    })
+
+    return () => cancelAnimationFrame(frameId)
+  }, [isRunning, endBoost])
 
   // Keyboard controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isNotGameKey(e) || isSpaceOnButton(e)) return
       switch (e.key) {
         case "ArrowLeft":
           e.preventDefault()
@@ -257,18 +337,21 @@ const RoadRush: React.FC = () => {
         case "ArrowUp":
         case "Shift":
           e.preventDefault()
-          doBoost()
+          if (!e.repeat) doBoost() // holding the key must not chain boosts
           break
         case " ":
         case "Escape":
           e.preventDefault()
-          togglePause()
+          if (e.repeat) break
+          if (gameOver && e.key === " ") restartGame()
+          else if (!gameStarted && e.key === " ") startGame()
+          else togglePause()
           break
       }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [moveLeft, moveRight, doBoost, togglePause])
+  }, [moveLeft, moveRight, doBoost, togglePause, gameOver, gameStarted, restartGame, startGame])
 
   if (!isClient) return null
 
@@ -315,8 +398,10 @@ const RoadRush: React.FC = () => {
             WebkitTouchCallout: 'none'
           }}
         onClick={() => {
+          // A tap already ran through the touch handlers; ignore the click that follows it.
+          if (performance.now() - lastTouchRef.current < 600) return
           if (!gameStarted) startGame()
-          else if (gameStarted && !gameOver && !isPaused) doBoost()
+          else doBoost()
         }}
         onTouchStart={(e) => {
           e.stopPropagation()
@@ -331,6 +416,7 @@ const RoadRush: React.FC = () => {
         }}
         onTouchEnd={(e) => {
           e.stopPropagation()
+          lastTouchRef.current = performance.now()
           if (!gameStarted) {
             startGame()
             return
@@ -423,7 +509,7 @@ const RoadRush: React.FC = () => {
                 style={{
                   left: `${xPct}%`,
                   top: `${yPct}%`,
-                  width: `${coinSizePct}%`,
+                  width: `${(coinSize / GAME_WIDTH) * 100}%`,
                   height: `${coinSizePct}%`,
                   background: "radial-gradient(circle at 30% 30%, #fde047, #f59e0b)",
                   boxShadow: "0 0 18px rgba(234,179,8,0.7)",
@@ -485,10 +571,9 @@ const RoadRush: React.FC = () => {
                 <div className="flex items-center justify-center gap-2">
                   {!gameStarted || gameOver ? (
                     <button
-                      onClick={() => {
-                        resetGame()
-                        setGameStarted(true)
-                        sStart()
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        restartGame()
                       }}
                       className="px-4 sm:px-6 py-2 sm:py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg border-2 border-green-400 pixel-text text-sm sm:text-base shadow-lg"
                     >
@@ -496,7 +581,10 @@ const RoadRush: React.FC = () => {
                     </button>
                   ) : (
                     <button
-                      onClick={togglePause}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        togglePause()
+                      }}
                       className="px-4 sm:px-6 py-2 sm:py-3 bg-yellow-600 hover:bg-yellow-700 text-white font-bold rounded-lg border-2 border-yellow-400 pixel-text text-sm sm:text-base shadow-lg"
                     >
                       ▶️ RESUME
@@ -504,7 +592,10 @@ const RoadRush: React.FC = () => {
                   )}
                   {(gameOver || score > 0) && (
                     <button
-                      onClick={resetGame}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        resetGame()
+                      }}
                       className="px-4 sm:px-6 py-2 sm:py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg border-2 border-red-400 pixel-text text-sm sm:text-base shadow-lg"
                     >
                       🔄 RESET

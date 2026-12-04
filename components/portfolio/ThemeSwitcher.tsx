@@ -8,20 +8,23 @@ import { useMobile } from "@/hooks/use-mobile"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose } from "@/components/ui/sheet"
 import { useRouter } from "next/navigation"
 
-const themes = [
+/** Every theme of the site, in menu order. Also used by the Arcade theme's own theme list. */
+export const themes = [
     { id: "retro", name: "Retro Gaming", icon: "🎮", color: "from-green-400 to-green-600" },
     { id: "code", name: "VS Code", icon: "💻", color: "from-blue-400 to-blue-600" },
     { id: "glass", name: "Glass Morphism", icon: "✨", color: "from-purple-400 to-pink-600" },
     { id: "terminal", name: "Terminal", icon: "⚡", color: "from-gray-400 to-gray-600" },
     { id: "neuro", name: "Neumorphism", icon: "🎨", color: "from-indigo-400 to-purple-600" },
     { id: "brutal", name: "Neo-Brutalism", icon: "⬛", color: "from-yellow-400 to-red-600" },
+    { id: "arcade", name: "Arcade", icon: "🕹️", color: "from-sky-400 to-red-500" },
 ]
 
 export default function ThemeSwitcher() {
     const [isExpanded, setIsExpanded] = useState(false)
     const [isClient, setIsClient] = useState(false)
     const [showGuide, setShowGuide] = useState(false)
-    const { currentTheme, setTheme, resetToLanding } = usePortfolioStore()
+    const currentTheme = usePortfolioStore((state) => state.currentTheme)
+    const resetToLanding = usePortfolioStore((state) => state.resetToLanding)
     const router = useRouter()
     const isMobile = useMobile()
 
@@ -34,8 +37,9 @@ export default function ThemeSwitcher() {
     }, [])
 
     const handleThemeChange = (themeId: string) => {
-        setTheme(themeId as any)
-        router.push(`/themes/${themeId}`)
+        // Only navigate. The theme route sets the store itself; setting it here as
+        // well mounted the new theme on the old page and again after navigation.
+        if (themeId !== currentTheme) router.push(`/themes/${themeId}`)
         if (isMobile) {
             // The sheet will close automatically via SheetClose
         } else {

@@ -1,266 +1,108 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { motion } from "framer-motion"
-import { Sparkles, Github, Linkedin, Mail, ExternalLink, Download, MessageCircle, FileText, Plane } from "lucide-react"
+import { ExternalLink, FileText, Github, IdCard, Linkedin, Mail, MessageCircle, Plane, type LucideIcon } from "lucide-react"
 import TravelEmbed from "../portfolio/TravelEmbed"
-import { personalInfo, getFeaturedProjects } from "@/constants/portfolio"
-import { usePortfolioStore } from "@/stores/portfolioStore"
+import { personalInfo } from "@/constants/portfolio"
 import ThemeSwitcher from "../portfolio/ThemeSwitcher"
 import ChatBubble from "../portfolio/ChatBubble"
-import { useRouter } from "next/navigation"
-import AnimatedShapes from "./AnimatedShapes"
+import ThemeDock from "./ThemeDock"
+import "./landing.css"
 
-interface LandingPageProps { }
+const PROFILE_LINKS: Record<string, { label: string; Icon: LucideIcon }> = {
+    LinkedIn: { label: "LinkedIn", Icon: Linkedin },
+    GitHub: { label: "GitHub", Icon: Github },
+    WhatsApp: { label: "WhatsApp", Icon: MessageCircle },
+    DigiCard: { label: "Digital card", Icon: IdCard },
+}
 
-const themes = [
-    {
-        id: "retro",
-        name: "Retro Gaming",
-        description: "8-bit arcade experience with achievements and mini-games",
-        icon: "🎮",
-        color: "from-green-400 to-green-600",
-        bestFor: "Fun seekers, gamers, creative roles",
-    },
-    {
-        id: "code",
-        name: "VS Code",
-        description: "Professional IDE interface with syntax highlighting",
-        icon: "💻",
-        color: "from-blue-400 to-blue-600",
-        bestFor: "Developers, technical recruiters",
-    },
-    {
-        id: "glass",
-        name: "Glass Morphism",
-        description: "Modern frosted glass design with smooth animations",
-        icon: "✨",
-        color: "from-purple-400 to-pink-600",
-        bestFor: "Designers, clients, HR professionals",
-    },
-    {
-        id: "terminal",
-        name: "Terminal",
-        description: "Command-line interface for the tech-savvy",
-        icon: "⚡",
-        color: "from-gray-400 to-gray-600",
-        bestFor: "DevOps, system admins, CLI enthusiasts",
-    },
-    {
-        id: "neuro",
-        name: "Neumorphism",
-        description: "Soft UI design with subtle shadows and elegant depth",
-        icon: "🎨",
-        color: "from-indigo-400 to-purple-600",
-        bestFor: "Modern design lovers, UI enthusiasts",
-    },
-    {
-        id: "brutal",
-        name: "Neo-Brutalism",
-        description: "Bold design with thick borders and high contrast aesthetics",
-        icon: "⬛",
-        color: "from-yellow-400 to-red-600",
-        bestFor: "Bold thinkers, design enthusiasts, creatives",
-    },
-]
+const ROLE_PARTS = personalInfo.title.split("|").map((part) => part.trim())
 
-const LandingPage = ({ }: LandingPageProps) => {
-    const [selectedTheme, setSelectedTheme] = useState<string | null>(null)
-    const router = useRouter()
-    const { setTheme, visitCount, visitData } = usePortfolioStore()
-    const featuredProjects = getFeaturedProjects()
+const ARC_YELLOW =
+    "M21.156.601c4.38 3.675 6.465 9.406 5.473 15.035-.993 5.629-4.913 10.301-10.285 12.257-5.371 1.955-11.378.896-15.757-2.779l2.057-2.451c3.503 2.939 8.309 3.787 12.606 2.223 4.297-1.564 7.434-5.302 8.228-9.805.794-4.503-.875-9.089-4.378-12.028L21.156.601z"
+const ARC_TEAL =
+    "M.144 8.928C3.002 3.977 8.284.928 14 .928c5.716 0 10.998 3.05 13.856 8 2.858 4.95 2.858 11.049 0 16l-2.771-1.6c2.287-3.96 2.286-8.84 0-12.8-2.286-3.96-6.512-6.4-11.085-6.4-4.573 0-8.799 2.44-11.085 6.4L.144 8.928z"
 
-    const handleThemeSelect = (themeId: string) => {
-        setSelectedTheme(themeId)
-        setTheme(themeId as any)
-        router.push(`/themes/${themeId}`)
-    }
+/** Three faint shapes that drift behind the hero. */
+const HeroShapes = () => (
+    <>
+        <svg className="lp-shape lp-shape-wide" style={{ top: "11%", left: "17%", rotate: "40deg" }} width="30" height="32" viewBox="0 0 27 29" aria-hidden="true">
+            <path fill="#FFD15C" d={ARC_YELLOW} />
+        </svg>
+        <svg className="lp-shape lp-shape-wide" style={{ top: "50%", left: "19%", rotate: "60deg" }} width="26" height="22" viewBox="0 0 30 25" aria-hidden="true">
+            <path fill="#44D7B6" d={ARC_TEAL} />
+        </svg>
+        <svg className="lp-shape" style={{ top: "30%", right: "9%", rotate: "120deg" }} width="26" height="28" viewBox="0 0 27 29" aria-hidden="true">
+            <path fill="#FFD15C" d={ARC_YELLOW} />
+        </svg>
+    </>
+)
+
+const LandingPage = () => {
+    const heroRef = useRef<HTMLElement>(null)
+
+    // Stop the shape animations once the hero is off screen.
+    useEffect(() => {
+        const hero = heroRef.current
+        if (!hero) return
+        const observer = new IntersectionObserver(([entry]) => {
+            hero.classList.toggle("is-off", !entry.isIntersecting)
+        })
+        observer.observe(hero)
+        return () => observer.disconnect()
+    }, [])
 
     return (
-        <div className="min-h-screen bg-[#1a1a1a] text-white relative overflow-hidden">
-            <AnimatedShapes />
-
-            {/* Theme Switcher Integration */}
+        <div className="landing-root min-h-screen relative">
             <ThemeSwitcher />
             <ChatBubble />
 
-            {/* Main Content */}
             <main className="relative z-10">
-                {/* Hero Section */}
-                <section className="home container mx-auto px-4 py-16 flex flex-col items-center justify-center min-h-screen">
-                    <motion.div
-                        className="intro text-center"
-                        initial={{ opacity: 0, y: 50 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8 }}
-                    >
-                        <motion.img
-                            src={personalInfo.avatar}
-                            alt={personalInfo.name}
-                            className="home__img mx-auto mb-6 rounded-full w-32 h-32 object-cover border-4 border-purple-500"
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            transition={{ delay: 0.2, type: "spring", bounce: 0.5 }}
-                        />
+                <section ref={heroRef} className="lp-hero">
+                    <HeroShapes />
 
-                        <motion.h1
-                            className="home__name text-5xl md:text-6xl font-bold mb-3"
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.4 }}
-                        >
-                            {personalInfo.name}
-                        </motion.h1>
-
-                        <motion.span
-                            className="home__education text-xl md:text-2xl text-gray-400 mb-4 block"
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.6 }}
-                        >
-                            {personalInfo.title}
-                        </motion.span>
-
-                        {visitCount > 1 && (
-                            <motion.p
-                                className="text-purple-300 text-sm md:text-base mb-4"
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: 0.8 }}
-                            >
-                                Welcome back! Visit #{visitCount}
-                                {visitData.themesExplored.length > 0 && (
-                                    <span className="text-gray-400 ml-2">
-                                        • {visitData.themesExplored.length} themes explored
-                                    </span>
-                                )}
-                            </motion.p>
-                        )}
-
-                        <motion.div
-                            className="home__socials flex justify-center gap-6 mb-8"
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.8 }}
-                        >
-                            {personalInfo.socialLinks.map((social, index) => (
-                                <a
-                                    key={index}
-                                    href={social.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-white hover:text-purple-400 transition-colors duration-300 p-2"
-                                    title={social.platform}
-                                >
-                                    {social.platform === "GitHub" && <Github size={24} />}
-                                    {social.platform === "LinkedIn" && <Linkedin size={24} />}
-                                    {social.platform === "WhatsApp" && <MessageCircle size={24} />}
-                                    {social.platform === "DigiCard" && <ExternalLink size={24} />}
-                                </a>
+                    <div className="lp-id">
+                        <img className="lp-photo" src={personalInfo.avatar} alt={personalInfo.name} width={132} height={132} />
+                        <h1 className="lp-name">{personalInfo.name}</h1>
+                        <p className="lp-role">
+                            {ROLE_PARTS.map((part) => (
+                                <span key={part}>{part}</span>
                             ))}
-                        </motion.div>
-
-                        <motion.div
-                            className="flex flex-col md:flex-row gap-4 justify-center items-center mb-12"
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 1 }}
-                        >
-                            <a
-                                href={`mailto:${personalInfo.email}`}
-                                className="btn inline-flex items-center gap-2 bg-purple-600 text-white py-3 px-8 rounded-full hover:bg-purple-700 transition-all duration-300 transform hover:scale-105"
-                            >
-                                <Mail size={20} />
-                                Contact Me
-                            </a>
-                            <a
-                                href={personalInfo.resumeUrl}
-                                download="Nakul_Jhunjhunwala_Resume.pdf"
-                                className="btn inline-flex items-center gap-2 bg-gradient-to-r from-pink-500 to-purple-600 text-white py-3 px-8 rounded-full hover:from-pink-600 hover:to-purple-700 transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
-                            >
-                                <FileText size={20} />
-                                Resume
-                            </a>
-                        </motion.div>
-
-                        <motion.div
-                            className="scroll__down"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ delay: 1.2 }}
-                        >
-                            <a href="#themes" className="mouse__wrapper flex flex-col items-center text-gray-400 hover:text-white transition-colors">
-                                <span className="home__scroll-name text-sm mb-2">Scroll Down</span>
-                                <span className="mouse border border-gray-400 rounded-full w-6 h-10 relative flex items-start justify-center pt-2">
-                                    <span className="wheel w-1 h-2 bg-gray-400 rounded-full animate-bounce"></span>
-                                </span>
-                            </a>
-                        </motion.div>
-                    </motion.div>
-                </section>
-
-                {/* Theme Selection Section */}
-                <section id="themes" className="container mx-auto px-4 py-20">
-                    <motion.div
-                        className="text-center mb-16"
-                        initial={{ opacity: 0, y: 50 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8 }}
-                        viewport={{ once: true }}
-                    >
-                        <h2 className="text-4xl md:text-5xl font-bold mb-6">Choose Your Experience</h2>
-                        <p className="text-xl text-gray-400 max-w-3xl mx-auto">
-                            Each theme tells the same story in a completely different way. Pick one that resonates with you!
                         </p>
-                    </motion.div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-8 mb-12">
-                        {themes.map((theme, index) => (
-                            <motion.button
-                                key={theme.id}
-                                onClick={() => handleThemeSelect(theme.id)}
-                                className="group relative bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-2xl p-6 hover:bg-gray-700/50 transition-all duration-300 transform hover:scale-105 hover:-translate-y-2"
-                                initial={{ opacity: 0, y: 50 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                transition={{ delay: index * 0.1, duration: 0.8 }}
-                                viewport={{ once: true }}
-                                whileHover={{ scale: 1.05 }}
-                                whileTap={{ scale: 0.95 }}
-                            >
-                                <div className="text-center">
-                                    <div className="text-5xl mb-4">{theme.icon}</div>
-                                    <h3 className="text-xl font-bold mb-3 text-white">{theme.name}</h3>
-                                    <p className="text-gray-300 text-sm mb-4 leading-relaxed">{theme.description}</p>
-                                    <div className="text-xs text-purple-300 bg-purple-900/30 rounded-full px-3 py-1">
-                                        {theme.bestFor}
-                                    </div>
-                                </div>
-
-                                <div
-                                    className={`absolute inset-0 bg-gradient-to-r opacity-0 group-hover:opacity-10 transition-opacity rounded-2xl ${theme.color}`}
-                                />
-                            </motion.button>
-                        ))}
                     </div>
 
-                    <motion.div
-                        className="text-center"
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8 }}
-                        viewport={{ once: true }}
-                    >
-                        <button
-                            onClick={() => {
-                                const randomTheme = themes[Math.floor(Math.random() * themes.length)]
-                                handleThemeSelect(randomTheme.id)
-                            }}
-                            className="inline-flex items-center gap-3 px-8 py-4 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full font-semibold hover:from-purple-600 hover:to-pink-600 transition-all duration-300 transform hover:scale-105 text-lg"
-                        >
-                            <Sparkles className="w-6 h-6" />
-                            <span>Surprise Me!</span>
-                        </button>
-                    </motion.div>
+                    <div className="lp-quick">
+                        <a className="lp-pill" href={personalInfo.resumeUrl} download="Nakul_Jhunjhunwala_Resume.pdf">
+                            <FileText size={17} aria-hidden="true" />
+                            Resume
+                        </a>
+                        <a className="lp-pill" href={`mailto:${personalInfo.email}`}>
+                            <Mail size={17} aria-hidden="true" />
+                            Contact
+                        </a>
+                        <span className="lp-rule" aria-hidden="true" />
+                        <nav className="lp-icons" aria-label="Profiles">
+                            {personalInfo.socialLinks.map((social) => {
+                                const link = PROFILE_LINKS[social.platform]
+                                if (!link) return null
+                                return (
+                                    <a
+                                        key={social.platform}
+                                        href={social.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label={link.label}
+                                        data-tip={link.label}
+                                    >
+                                        <link.Icon size={19} aria-hidden="true" />
+                                    </a>
+                                )
+                            })}
+                        </nav>
+                    </div>
+
+                    <ThemeDock />
                 </section>
 
                 {/* Beyond Code — Travel Teaser */}

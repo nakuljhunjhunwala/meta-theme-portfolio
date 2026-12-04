@@ -179,6 +179,13 @@ export function getWebsiteJsonLd() {
                     name: "Neo-Brutalism Theme",
                     description: "Bold design with thick borders and high contrast aesthetics",
                     url: `${baseUrl}/themes/brutal`
+                },
+                {
+                    "@type": "ListItem",
+                    position: 7,
+                    name: "Arcade Theme",
+                    description: "Pastel pixel world with project cartridges and a pocket console",
+                    url: `${baseUrl}/themes/arcade`
                 }
             ]
         }
@@ -341,6 +348,12 @@ export function getSiteNavigationJsonLd() {
                         name: "Neo-Brutalism Portfolio",
                         description: "Bold design with thick borders and high contrast",
                         url: `${baseUrl}/themes/brutal`
+                    },
+                    {
+                        "@type": "WebPage",
+                        name: "Arcade Portfolio",
+                        description: "Pastel pixel world with project cartridges and a pocket console",
+                        url: `${baseUrl}/themes/arcade`
                     }
                 ]
             }
@@ -357,7 +370,8 @@ export function getThemeJsonLd(theme: string) {
         glass: "Modern glass morphism portfolio with frosted glass effects, smooth animations, and contemporary design showcasing frontend expertise",
         terminal: "Command-line interface portfolio with interactive terminal commands, showcasing system administration and backend development skills",
         neuro: "Neumorphism soft UI portfolio with subtle shadows, elegant depth, and modern design showcasing contemporary UI/UX expertise",
-        brutal: "Neo-brutalist portfolio with bold thick borders, high contrast design, and raw aesthetic showcasing modern frontend expertise and bold design choices"
+        brutal: "Neo-brutalist portfolio with bold thick borders, high contrast design, and raw aesthetic showcasing modern frontend expertise and bold design choices",
+        arcade: "Pastel pixel-art arcade portfolio where projects load as cartridges, skills fill up like power meters, and a pocket console runs a playable game"
     }
 
     return {
@@ -479,6 +493,12 @@ export function buildSitemap(): MetadataRoute.Sitemap {
             },
             {
                 url: `${base}/themes/brutal`,
+                lastModified: now,
+                changeFrequency: "weekly",
+                priority: 0.8,
+            },
+            {
+                url: `${base}/themes/arcade`,
                 lastModified: now,
                 changeFrequency: "weekly",
                 priority: 0.8,

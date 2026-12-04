@@ -1,14 +1,14 @@
-
 "use client"
 
 import type React from "react"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { motion } from "framer-motion"
 import { playTone } from "@/lib/audio"
+import { isNotGameKey, isSpaceOnButton } from "./keyboard"
 
 const BRICK_ROW_COUNT = 6
 const BRICK_COLUMN_COUNT = 8
-const BRICK_WIDTH = 70
+const BRICK_WIDTH = 64
 const BRICK_HEIGHT = 25
 const BRICK_PADDING = 8
 const PADDLE_HEIGHT = 15
@@ -16,6 +16,16 @@ const PADDLE_WIDTH = 100
 const BALL_RADIUS = 8
 const GAME_WIDTH = 600
 const GAME_HEIGHT = 450
+
+// Centre the wall of bricks so no column hangs over the edge
+const BRICK_LEFT = (GAME_WIDTH - (BRICK_COLUMN_COUNT * BRICK_WIDTH + (BRICK_COLUMN_COUNT - 1) * BRICK_PADDING)) / 2
+const PADDLE_BOTTOM_GAP = 10 // matches the paddle's `bottom` offset in the markup
+const PADDLE_TOP = GAME_HEIGHT - PADDLE_BOTTOM_GAP - PADDLE_HEIGHT
+const FRAME_MS = 1000 / 60 // speeds are "px per frame at 60 fps"
+const MAX_PADDLE_ANGLE = Math.PI / 3 // ball leaves the paddle within ±60°
+const KEYBOARD_PADDLE_SPEED = 8
+const BRICK_COLORS = ["#ff1744", "#ff9800", "#ffc107", "#4caf50", "#2196f3", "#9c27b0"]
+const BRICK_POINTS = [60, 50, 40, 30, 20, 10]
 
 interface Brick {
   x: number
@@ -25,294 +35,279 @@ interface Brick {
   points: number
 }
 
+interface BreakoutState {
+  paddleX: number
+  ballX: number
+  ballY: number
+  ballSpeedX: number
+  ballSpeedY: number
+  score: number
+  lives: number
+  level: number
+  gameOver: boolean
+  gameWon: boolean
+  gameStarted: boolean
+}
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
+
+/** Ball waiting to be launched. The paddle is left where the player has it. */
+const RESTING_BALL = {
+  ballX: GAME_WIDTH / 2,
+  ballY: GAME_HEIGHT - 100,
+  ballSpeedX: 0,
+  ballSpeedY: 0,
+  gameStarted: false,
+}
+
+const createInitialState = (): BreakoutState => ({
+  ...RESTING_BALL,
+  paddleX: GAME_WIDTH / 2 - PADDLE_WIDTH / 2,
+  score: 0,
+  lives: 3,
+  level: 1,
+  gameOver: false,
+  gameWon: false,
+})
+
+const createBricks = (): Brick[][] =>
+  Array.from({ length: BRICK_COLUMN_COUNT }, (_, c) =>
+    Array.from({ length: BRICK_ROW_COUNT }, (_, r) => ({
+      x: BRICK_LEFT + c * (BRICK_WIDTH + BRICK_PADDING),
+      y: r * (BRICK_HEIGHT + BRICK_PADDING) + BRICK_PADDING + 50,
+      status: 1,
+      color: BRICK_COLORS[r],
+      points: BRICK_POINTS[r],
+    }))
+  )
+
 const Breakout = () => {
   const [isClient, setIsClient] = useState(false)
   const gameAreaRef = useRef<HTMLDivElement>(null)
-  const animationFrameRef = useRef<number | null>(null)
-  const lastTimeRef = useRef<number>(0)
   const [isPaused, setIsPaused] = useState(false)
-  const audioCtxRef = useRef<AudioContext | null>(null)
-  
-  const [gameState, setGameState] = useState({
-    paddleX: GAME_WIDTH / 2 - PADDLE_WIDTH / 2,
-    ballX: GAME_WIDTH / 2,
-    ballY: GAME_HEIGHT - 100,
-    ballSpeedX: 0,
-    ballSpeedY: 0,
-    score: 0,
-    lives: 3,
-    level: 1,
-    gameOver: false,
-    gameWon: false,
-    gameStarted: false,
-  })
 
+  // The simulation lives in refs and is copied into React state once per frame.
+  const simRef = useRef<BreakoutState>(createInitialState())
+  const bricksRef = useRef<Brick[][]>([])
+  const bricksLeftRef = useRef(BRICK_ROW_COUNT * BRICK_COLUMN_COUNT)
+  const keysRef = useRef({ left: false, right: false })
+
+  const [gameState, setGameState] = useState<BreakoutState>(simRef.current)
   const [bricks, setBricks] = useState<Brick[][]>([])
 
-  const createBricks = useCallback(() => {
-    const newBricks: Brick[][] = []
-    const colors = ["#ff1744", "#ff9800", "#ffc107", "#4caf50", "#2196f3", "#9c27b0"]
-    const points = [60, 50, 40, 30, 20, 10]
-    
-    for (let c = 0; c < BRICK_COLUMN_COUNT; c++) {
-      newBricks[c] = []
-      for (let r = 0; r < BRICK_ROW_COUNT; r++) {
-        const brickX = c * (BRICK_WIDTH + BRICK_PADDING) + BRICK_PADDING + 20
-        const brickY = r * (BRICK_HEIGHT + BRICK_PADDING) + BRICK_PADDING + 50
-        newBricks[c][r] = { 
-          x: brickX, 
-          y: brickY, 
-          status: 1, 
-          color: colors[r], 
-          points: points[r] 
-        }
-      }
-    }
-    return newBricks
-  }, [])
-
   const resetGame = useCallback(() => {
-    setGameState({
-      paddleX: GAME_WIDTH / 2 - PADDLE_WIDTH / 2,
-      ballX: GAME_WIDTH / 2,
-      ballY: GAME_HEIGHT - 100,
-      ballSpeedX: 0,
-      ballSpeedY: 0,
-      score: 0,
-      lives: 3,
-      level: 1,
-      gameOver: false,
-      gameWon: false,
-      gameStarted: false,
-    })
-    setBricks(createBricks())
+    simRef.current = createInitialState()
+    bricksRef.current = createBricks()
+    bricksLeftRef.current = BRICK_ROW_COUNT * BRICK_COLUMN_COUNT
+    setGameState({ ...simRef.current })
+    setBricks(bricksRef.current)
     setIsPaused(false)
-  }, [createBricks])
-
-  const playBeep = useCallback((frequency = 440, durationMs = 100, type: OscillatorType = 'square', gain = 0.04) => {
-    const ctx = audioCtxRef.current
-    if (!ctx) return
-    const osc = ctx.createOscillator()
-    const gainNode = ctx.createGain()
-    osc.type = type
-    osc.frequency.setValueAtTime(frequency, ctx.currentTime)
-    gainNode.gain.value = gain
-    osc.connect(gainNode)
-    gainNode.connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + durationMs / 1000)
   }, [])
 
   const startGame = useCallback(() => {
-    if (!gameState.gameStarted) {
-      setGameState(prev => ({
-        ...prev,
-        ballSpeedX: (Math.random() > 0.5 ? 1 : -1) * (3 + prev.level * 0.5),
-        ballSpeedY: -4 - prev.level * 0.3,
-        gameStarted: true
-      }))
-      audioCtxRef.current?.resume?.()
-      playTone(540, 120, 0.05, 'square')
-    }
-  }, [gameState.gameStarted, playBeep])
-  
+    const sim = simRef.current
+    if (sim.gameStarted || sim.gameOver || sim.gameWon) return
+    sim.ballSpeedX = (Math.random() > 0.5 ? 1 : -1) * (3 + sim.level * 0.5)
+    sim.ballSpeedY = -4 - sim.level * 0.3
+    sim.gameStarted = true
+    setGameState({ ...sim })
+    playTone(540, 120, 0.05, 'square')
+  }, [])
+
   useEffect(() => {
     setIsClient(true)
-    setBricks(createBricks())
-    try {
-      audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)()
-    } catch {}
-  }, [createBricks])
+    resetGame()
+  }, [resetGame])
 
-  
+  const isRunning = gameState.gameStarted && !isPaused && !gameState.gameOver && !gameState.gameWon
 
-  const gameLoop = useCallback((currentTime: number) => {
-    if (!gameState.gameStarted || isPaused || gameState.gameOver || gameState.gameWon) {
-      animationFrameRef.current = requestAnimationFrame(gameLoop)
-      return
+  useEffect(() => {
+    if (!isClient || !isRunning) return
+
+    /** Removes the first brick the ball overlaps and bounces off its nearest side. */
+    const hitBrick = (): boolean => {
+      const sim = simRef.current
+      for (let c = 0; c < bricksRef.current.length; c++) {
+        const column = bricksRef.current[c]
+        for (let r = 0; r < column.length; r++) {
+          const brick = column[r]
+          if (brick.status !== 1) continue
+
+          const overlapX = BRICK_WIDTH / 2 + BALL_RADIUS - Math.abs(sim.ballX - (brick.x + BRICK_WIDTH / 2))
+          const overlapY = BRICK_HEIGHT / 2 + BALL_RADIUS - Math.abs(sim.ballY - (brick.y + BRICK_HEIGHT / 2))
+          if (overlapX <= 0 || overlapY <= 0) continue
+
+          // The shallower overlap tells us which side was hit.
+          if (overlapX < overlapY) {
+            const fromLeft = sim.ballX < brick.x + BRICK_WIDTH / 2
+            sim.ballSpeedX = Math.abs(sim.ballSpeedX) * (fromLeft ? -1 : 1)
+            sim.ballX += overlapX * (fromLeft ? -1 : 1)
+          } else {
+            const fromTop = sim.ballY < brick.y + BRICK_HEIGHT / 2
+            sim.ballSpeedY = Math.abs(sim.ballSpeedY) * (fromTop ? -1 : 1)
+            sim.ballY += overlapY * (fromTop ? -1 : 1)
+          }
+
+          bricksRef.current = bricksRef.current.map((col, ci) =>
+            ci === c ? col.map((b, ri) => (ri === r ? { ...b, status: 0 } : b)) : col
+          )
+          bricksLeftRef.current--
+          sim.score += brick.points
+          playTone(460, 70, 0.04, 'sine')
+          return true
+        }
+      }
+      return false
     }
 
-    const deltaTime = currentTime - lastTimeRef.current
-    if (deltaTime < 16) { // Cap at ~60 FPS
-      animationFrameRef.current = requestAnimationFrame(gameLoop)
-      return
-    }
-    lastTimeRef.current = currentTime
+    /** Advances the ball a short distance. Returns true when bricks changed. */
+    const moveBall = (frames: number): boolean => {
+      const sim = simRef.current
+      sim.ballX += sim.ballSpeedX * frames
+      sim.ballY += sim.ballSpeedY * frames
 
-    setGameState(prev => {
-      let newBallX = prev.ballX + prev.ballSpeedX
-      let newBallY = prev.ballY + prev.ballSpeedY
-      let newBallSpeedX = prev.ballSpeedX
-      let newBallSpeedY = prev.ballSpeedY
-      let newLives = prev.lives
-      let newScore = prev.score
-
-      // Wall collision (left/right)
-      if (newBallX <= BALL_RADIUS || newBallX >= GAME_WIDTH - BALL_RADIUS) {
-        newBallSpeedX = -newBallSpeedX
-        newBallX = newBallX <= BALL_RADIUS ? BALL_RADIUS : GAME_WIDTH - BALL_RADIUS
-         playTone(360, 48, 0.03, 'sine')
+      // Side walls
+      if (sim.ballX <= BALL_RADIUS) {
+        sim.ballX = BALL_RADIUS
+        sim.ballSpeedX = Math.abs(sim.ballSpeedX)
+        playTone(360, 48, 0.03, 'sine')
+      } else if (sim.ballX >= GAME_WIDTH - BALL_RADIUS) {
+        sim.ballX = GAME_WIDTH - BALL_RADIUS
+        sim.ballSpeedX = -Math.abs(sim.ballSpeedX)
+        playTone(360, 48, 0.03, 'sine')
       }
 
-      // Top wall collision
-      if (newBallY <= BALL_RADIUS) {
-        newBallSpeedY = -newBallSpeedY
-        newBallY = BALL_RADIUS
+      // Top wall
+      if (sim.ballY <= BALL_RADIUS) {
+        sim.ballY = BALL_RADIUS
+        sim.ballSpeedY = Math.abs(sim.ballSpeedY)
         playTone(340, 40, 0.03, 'sine')
       }
 
-      // Bottom collision (paddle or lose life)
-      if (newBallY >= GAME_HEIGHT - BALL_RADIUS) {
-        // Check paddle collision
-        if (newBallX >= prev.paddleX - BALL_RADIUS && 
-            newBallX <= prev.paddleX + PADDLE_WIDTH + BALL_RADIUS &&
-            newBallY >= GAME_HEIGHT - PADDLE_HEIGHT - BALL_RADIUS * 2) {
-          // Paddle hit - calculate angle based on hit position
-          const hitPos = (newBallX - prev.paddleX) / PADDLE_WIDTH
-          const angle = (hitPos - 0.5) * Math.PI / 3 // -60 to 60 degrees
-          const speed = Math.sqrt(newBallSpeedX * newBallSpeedX + newBallSpeedY * newBallSpeedY)
-          newBallSpeedX = speed * Math.sin(angle)
-          newBallSpeedY = -Math.abs(speed * Math.cos(angle))
-          newBallY = GAME_HEIGHT - PADDLE_HEIGHT - BALL_RADIUS * 2
-          playTone(420, 55, 0.04, 'sine')
+      // Paddle: where the ball lands on it decides the angle it leaves at
+      const overPaddle = sim.ballX >= sim.paddleX - BALL_RADIUS && sim.ballX <= sim.paddleX + PADDLE_WIDTH + BALL_RADIUS
+      const atPaddleHeight = sim.ballY + BALL_RADIUS >= PADDLE_TOP && sim.ballY - BALL_RADIUS <= PADDLE_TOP + PADDLE_HEIGHT
+      if (sim.ballSpeedY > 0 && overPaddle && atPaddleHeight) {
+        const hitPos = clamp((sim.ballX - sim.paddleX) / PADDLE_WIDTH, 0, 1)
+        const angle = (hitPos - 0.5) * 2 * MAX_PADDLE_ANGLE
+        const speed = Math.hypot(sim.ballSpeedX, sim.ballSpeedY)
+        sim.ballSpeedX = speed * Math.sin(angle)
+        sim.ballSpeedY = -speed * Math.cos(angle)
+        sim.ballY = PADDLE_TOP - BALL_RADIUS
+        playTone(420, 55, 0.04, 'sine')
+      }
+
+      // Ball fell past the paddle
+      if (sim.ballY - BALL_RADIUS > GAME_HEIGHT) {
+        sim.lives--
+        if (sim.lives <= 0) {
+          sim.lives = 0
+          sim.gameOver = true
+          playTone(240, 220, 0.05, 'sine')
         } else {
-          // Lost a life
-          newLives--
-          if (newLives <= 0) {
-            playTone(240, 220, 0.05, 'sine')
-            return { ...prev, gameOver: true, lives: 0 }
-          }
-          // Reset ball position
-          return {
-            ...prev,
-            lives: newLives,
-            ballX: GAME_WIDTH / 2,
-            ballY: GAME_HEIGHT - 100,
-            ballSpeedX: 0,
-            ballSpeedY: 0,
-            gameStarted: false,
-            paddleX: GAME_WIDTH / 2 - PADDLE_WIDTH / 2
-          }
+          Object.assign(sim, RESTING_BALL)
         }
+        return false
       }
 
-      return {
-        ...prev,
-        ballX: newBallX,
-        ballY: newBallY,
-        ballSpeedX: newBallSpeedX,
-        ballSpeedY: newBallSpeedY,
-        score: newScore,
-        lives: newLives
-      }
-    })
-
-    // Brick collision (separate state update to avoid conflicts)
-    setBricks(currentBricks => {
-      let brickHit = false
-      let gameWon = true
-      let scoreIncrease = 0
-
-      const newBricks = currentBricks.map(column => 
-        column.map(brick => {
-          if (brick.status === 1) {
-            gameWon = false
-            // Check collision with current ball position
-            if (!brickHit &&
-                gameState.ballX + BALL_RADIUS > brick.x &&
-                gameState.ballX - BALL_RADIUS < brick.x + BRICK_WIDTH &&
-                gameState.ballY + BALL_RADIUS > brick.y &&
-                gameState.ballY - BALL_RADIUS < brick.y + BRICK_HEIGHT) {
-              
-              brickHit = true
-              scoreIncrease = brick.points
-              playTone(460, 70, 0.04, 'sine')
-              
-              // Determine collision side and reverse ball direction
-              setGameState(prev => {
-                const centerX = brick.x + BRICK_WIDTH / 2
-                const centerY = brick.y + BRICK_HEIGHT / 2
-                const deltaX = prev.ballX - centerX
-                const deltaY = prev.ballY - centerY
-                
-                if (Math.abs(deltaX / BRICK_WIDTH) > Math.abs(deltaY / BRICK_HEIGHT)) {
-                  return { ...prev, ballSpeedX: -prev.ballSpeedX, score: prev.score + scoreIncrease }
-                } else {
-                  return { ...prev, ballSpeedY: -prev.ballSpeedY, score: prev.score + scoreIncrease }
-                }
-              })
-
-              return { ...brick, status: 0 }
-            }
-          }
-          return brick
-        })
-      )
-
-      // Check if game won
-      if (gameWon && gameState.gameStarted) {
-        setGameState(prev => ({ ...prev, gameWon: true }))
+      const brickChanged = hitBrick()
+      if (brickChanged && bricksLeftRef.current === 0) {
+        sim.gameWon = true
         playTone(640, 150, 0.045, 'sine')
       }
+      return brickChanged
+    }
 
-      return newBricks
+    let lastTime = performance.now()
+    let animationFrameId = requestAnimationFrame(function gameLoop(now: number) {
+      const sim = simRef.current
+      // Cap the step so a slow frame cannot throw the ball across the screen.
+      const frames = Math.max(0, Math.min(now - lastTime, FRAME_MS * 2)) / FRAME_MS
+      lastTime = now
+
+      if (keysRef.current.left) sim.paddleX -= KEYBOARD_PADDLE_SPEED * frames
+      if (keysRef.current.right) sim.paddleX += KEYBOARD_PADDLE_SPEED * frames
+      sim.paddleX = clamp(sim.paddleX, 0, GAME_WIDTH - PADDLE_WIDTH)
+
+      // Move in small slices so a fast ball cannot pass through a brick or the paddle.
+      const distance = Math.hypot(sim.ballSpeedX, sim.ballSpeedY) * frames
+      const slices = Math.max(1, Math.ceil(distance / BALL_RADIUS))
+      let bricksChanged = false
+      for (let i = 0; i < slices && sim.gameStarted && !sim.gameOver && !sim.gameWon; i++) {
+        if (moveBall(frames / slices)) bricksChanged = true
+      }
+
+      if (bricksChanged) setBricks(bricksRef.current)
+      setGameState({ ...sim })
+      if (sim.gameStarted && !sim.gameOver && !sim.gameWon) {
+        animationFrameId = requestAnimationFrame(gameLoop)
+      }
     })
 
-    animationFrameRef.current = requestAnimationFrame(gameLoop)
-  }, [gameState.gameStarted, gameState.gameOver, gameState.gameWon, isPaused, gameState.ballX, gameState.ballY])
+    return () => cancelAnimationFrame(animationFrameId)
+  }, [isClient, isRunning])
 
-  useEffect(() => {
-    if (isClient) {
-      animationFrameRef.current = requestAnimationFrame(gameLoop)
-      return () => {
-        if (animationFrameRef.current) {
-          cancelAnimationFrame(animationFrameRef.current)
-        }
-      }
-    }
-  }, [isClient, gameLoop])
+  const movePaddleTo = useCallback((clientX: number) => {
+    const area = gameAreaRef.current
+    if (!area) return
+    const rect = area.getBoundingClientRect()
+    const x = (clientX - rect.left) * (GAME_WIDTH / rect.width) - PADDLE_WIDTH / 2
+    const paddleX = clamp(x, 0, GAME_WIDTH - PADDLE_WIDTH)
+    simRef.current.paddleX = paddleX
+    setGameState(prev => ({ ...prev, paddleX }))
+  }, [])
 
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (!gameAreaRef.current) return
-    const rect = gameAreaRef.current.getBoundingClientRect()
-    const scaleX = GAME_WIDTH / rect.width
-    let newPaddleX = (e.clientX - rect.left) * scaleX - PADDLE_WIDTH / 2
-    newPaddleX = Math.max(0, Math.min(newPaddleX, GAME_WIDTH - PADDLE_WIDTH))
-    setGameState(prev => ({ ...prev, paddleX: newPaddleX }))
-  }, [])
-  
-  const handleTouchMove = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
-    if (!gameAreaRef.current) return
-    const rect = gameAreaRef.current.getBoundingClientRect()
-    const scaleX = GAME_WIDTH / rect.width
-    let newPaddleX = (e.touches[0].clientX - rect.left) * scaleX - PADDLE_WIDTH / 2
-    newPaddleX = Math.max(0, Math.min(newPaddleX, GAME_WIDTH - PADDLE_WIDTH))
-    setGameState(prev => ({ ...prev, paddleX: newPaddleX }))
-  }, [])
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => movePaddleTo(e.clientX),
+    [movePaddleTo]
+  )
+
+  const handleTouchMove = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => movePaddleTo(e.touches[0].clientX),
+    [movePaddleTo]
+  )
 
   const togglePause = useCallback(() => {
-    if (gameState.gameStarted && !gameState.gameOver && !gameState.gameWon) {
-      setIsPaused(!isPaused)
+    const sim = simRef.current
+    if (sim.gameStarted && !sim.gameOver && !sim.gameWon) {
+      setIsPaused(paused => !paused)
     }
-  }, [gameState.gameStarted, gameState.gameOver, gameState.gameWon, isPaused])
+  }, [])
 
-  const handleKeyPress = useCallback((e: KeyboardEvent) => {
-    switch (e.key) {
-      case ' ':
-        e.preventDefault()
-        if (!gameState.gameStarted && !gameState.gameOver && !gameState.gameWon) {
-          startGame()
-        } else {
-          togglePause()
-        }
-        break
-    }
-  }, [gameState.gameStarted, gameState.gameOver, gameState.gameWon, startGame, togglePause])
-
+  // Space starts / pauses, arrow keys (or A and D) move the paddle
   useEffect(() => {
-    window.addEventListener('keydown', handleKeyPress)
-    return () => window.removeEventListener('keydown', handleKeyPress)
-  }, [handleKeyPress])
+    const setKey = (e: KeyboardEvent, pressed: boolean) => {
+      const key = e.key.toLowerCase()
+      if (key === 'arrowleft' || key === 'a') keysRef.current.left = pressed
+      else if (key === 'arrowright' || key === 'd') keysRef.current.right = pressed
+      else return
+      e.preventDefault()
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isNotGameKey(e) || isSpaceOnButton(e)) return
+      if (e.key === ' ') {
+        e.preventDefault()
+        if (e.repeat) return
+        if (simRef.current.gameStarted) togglePause()
+        else startGame()
+        return
+      }
+      setKey(e, true)
+    }
+    const onKeyUp = (e: KeyboardEvent) => setKey(e, false)
+    // If the window loses focus the key-up never arrives, so let go of everything.
+    const releaseKeys = () => {
+      keysRef.current = { left: false, right: false }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', releaseKeys)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', releaseKeys)
+    }
+  }, [startGame, togglePause])
 
   if (!isClient) return null
 

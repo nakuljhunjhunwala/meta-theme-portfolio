@@ -1,23 +1,30 @@
 "use client"
 
-interface MiniMapLocation {
+export interface MiniMapLocation {
   id: string
-  type: "experience" | "education"
+  type: "experience" | "education" | "finale"
   worldX: number
   title: string
 }
 
 interface JourneyMiniMapProps {
   worldWidth: number
-  marioWorldX: number
+  playerWorldX: number
   locations: MiniMapLocation[]
   visitedLocations: string[]
   isMobile: boolean
 }
 
+const DOT_COLORS: Record<MiniMapLocation["type"], string> = {
+  experience: "#ef4444",
+  education: "#22c55e",
+  finale: "#38bdf8",
+}
+
 /** A compact "level map" overlay so it's obvious the timeline is a bounded line you can walk both ways along. */
-export function JourneyMiniMap({ worldWidth, marioWorldX, locations, visitedLocations, isMobile }: JourneyMiniMapProps) {
-  const playerPct = Math.min(100, Math.max(0, (marioWorldX / worldWidth) * 100))
+export function JourneyMiniMap({ worldWidth, playerWorldX, locations, visitedLocations, isMobile }: JourneyMiniMapProps) {
+  const toPercent = (worldX: number) => Math.min(100, Math.max(0, (worldX / worldWidth) * 100))
+  const playerPct = toPercent(playerWorldX)
 
   return (
     <div
@@ -32,12 +39,11 @@ export function JourneyMiniMap({ worldWidth, marioWorldX, locations, visitedLoca
         {/* Traveled trail */}
         <div
           className="absolute left-0 top-0 h-full bg-yellow-400/40 rounded-full"
-          style={{ width: `${playerPct}%` }}
+          style={{ width: `${playerPct}%`, transition: "width 0.15s linear" }}
         />
 
         {/* Timeline landmark dots */}
         {locations.map((location) => {
-          const pct = Math.min(100, Math.max(0, (location.worldX / worldWidth) * 100))
           const visited = visitedLocations.includes(location.id)
           return (
             <div
@@ -45,11 +51,11 @@ export function JourneyMiniMap({ worldWidth, marioWorldX, locations, visitedLoca
               title={location.title}
               className="absolute top-1/2 rounded-full border"
               style={{
-                left: `${pct}%`,
+                left: `${toPercent(location.worldX)}%`,
                 width: isMobile ? 6 : 8,
                 height: isMobile ? 6 : 8,
                 transform: "translate(-50%, -50%)",
-                backgroundColor: visited ? "#facc15" : location.type === "experience" ? "#ef4444" : "#22c55e",
+                backgroundColor: visited ? "#facc15" : DOT_COLORS[location.type],
                 borderColor: visited ? "#fde047" : "rgba(255,255,255,0.6)",
               }}
             />

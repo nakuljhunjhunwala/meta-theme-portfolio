@@ -1,16 +1,13 @@
 "use client"
 
-import React from 'react'
+import { memo } from 'react'
 import TravelEmbed from "../TravelEmbed"
 import RetroPhysicsBucket from './RetroPhysicsBucket'
+import type { RetroSectionProps } from './retro/types'
 
-interface RetroAdventuresProps {
-  addScore: (points: number, playSound_?: boolean) => void
-  addCoins: (coins: number) => void
-  unlockAchievement: (achievement: string) => void
-}
 
-export default function RetroAdventures({ addScore, addCoins, unlockAchievement }: RetroAdventuresProps) {
+// Takes the shared section props for a uniform call site; it awards nothing itself.
+function RetroAdventures(_props: RetroSectionProps) {
   return (
     <div className="space-y-8 w-full max-w-none">
       {/* Advanced Travel Map - Mario Style! - INCREASED WIDTH */}
@@ -57,3 +54,5 @@ export default function RetroAdventures({ addScore, addCoins, unlockAchievement 
     </div>
   )
 }
+
+export default memo(RetroAdventures)

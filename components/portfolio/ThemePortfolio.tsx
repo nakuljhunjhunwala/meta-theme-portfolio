@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { usePortfolioStore } from "@/stores/portfolioStore"
 import RetroPortfolio from "./themes/RetroPortfolio"
 import CodePortfolio from "./themes/CodePortfolio"
@@ -13,15 +14,31 @@ import JourneyManager from "@/components/storytelling/JourneyManager"
 import { motion } from "framer-motion"
 import { useRouter } from "next/navigation"
 
+/** Arcade is its own chunk: its code and CSS are only downloaded when that theme is opened. */
+const ArcadePortfolio = dynamic(() => import("./themes/arcade/ArcadePortfolio"), {
+  ssr: false,
+  loading: () => <div className="min-h-screen bg-[#CFEBFA]" />,
+})
+
+/** Themes that bring their own theme list and "Ask AI" buttons, so the shared floating ones are left out. */
+const THEMES_WITH_OWN_CONTROLS: readonly string[] = ["arcade"]
+
+type PortfolioTheme = "retro" | "code" | "glass" | "terminal" | "neuro" | "brutal" | "arcade"
+
 interface ThemePortfolioProps {
+  /**
+   * The theme named in the URL. The route is the source of truth: rendering from
+   * it directly means the previously saved theme is never mounted first and then
+   * swapped out, which used to make every theme load twice.
+   */
+  theme?: PortfolioTheme
   onBackToLanding: () => void
 }
 
-export default function ThemePortfolio({ onBackToLanding }: ThemePortfolioProps) {
-  const { currentTheme } = usePortfolioStore()
-  const router = useRouter()
-
-  const CodeThemeWrapper = ({ children }: { children: React.ReactNode }) => (
+// Declared at module level. When it was declared inside the component it was a
+// new component type on every render, which remounted the whole Code theme.
+function CodeThemeWrapper({ children }: { children: React.ReactNode }) {
+  return (
     <div className="relative min-h-screen overflow-hidden bg-[#282c34]">
       <motion.div
         className="absolute inset-0 pointer-events-none"
@@ -42,6 +59,12 @@ export default function ThemePortfolio({ onBackToLanding }: ThemePortfolioProps)
       <div className="relative z-10">{children}</div>
     </div>
   )
+}
+
+export default function ThemePortfolio({ theme }: ThemePortfolioProps) {
+  const storedTheme = usePortfolioStore((state) => state.currentTheme)
+  const currentTheme = theme ?? storedTheme
+  const router = useRouter()
 
   const renderTheme = () => {
     switch (currentTheme) {
@@ -61,6 +84,8 @@ export default function ThemePortfolio({ onBackToLanding }: ThemePortfolioProps)
         return <NeumorphismPortfolio />
       case "brutal":
         return <NeoBrutalistPortfolio />
+      case "arcade":
+        return <ArcadePortfolio />
       default:
         return (
           <div className="min-h-screen flex items-center justify-center bg-gray-900 text-white">
@@ -82,8 +107,12 @@ export default function ThemePortfolio({ onBackToLanding }: ThemePortfolioProps)
   return (
     <div className="relative">
       {renderTheme()}
-      <ThemeSwitcher />
-      <ChatBubble />
+      {!THEMES_WITH_OWN_CONTROLS.includes(currentTheme) && (
+        <>
+          <ThemeSwitcher />
+          <ChatBubble />
+        </>
+      )}
       <JourneyManager />
     </div>
   )

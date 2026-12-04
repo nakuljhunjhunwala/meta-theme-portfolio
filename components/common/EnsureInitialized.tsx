@@ -1,22 +1,20 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import { usePortfolioStore } from "@/stores/portfolioStore"
 import LoadingScreen from "@/components/common/LoadingScreen"
 
 export default function EnsureInitialized({ children }: { children: React.ReactNode }) {
   const isInitialized = usePortfolioStore((s) => s.isInitialized)
   const initializePortfolio = usePortfolioStore((s) => s.initializePortfolio)
-  const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
-    setMounted(true)
     if (!isInitialized) initializePortfolio()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [isInitialized, initializePortfolio])
 
-  if (!mounted || !isInitialized) return <LoadingScreen />
+  // `isInitialized` is not persisted, so it is false on the server and on the
+  // first client render alike: no hydration mismatch. Once it is true it stays
+  // true for the session, so moving between themes no longer flashes the loader.
+  if (!isInitialized) return <LoadingScreen />
   return <>{children}</>
 }
-
-

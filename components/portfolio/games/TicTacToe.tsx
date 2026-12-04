@@ -2,18 +2,51 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { playTone } from "@/lib/audio"
 import { motion } from "framer-motion"
 
+type Mark = "X" | "O"
+type Board = (Mark | null)[]
+
+const WINNING_LINES = [
+  [0, 1, 2],
+  [3, 4, 5],
+  [6, 7, 8],
+  [0, 3, 6],
+  [1, 4, 7],
+  [2, 5, 8],
+  [0, 4, 8],
+  [2, 4, 6],
+]
+
+const EMPTY_BOARD: Board = Array(9).fill(null)
+
+/** The winning line of three squares, or null when nobody has won yet. */
+const calculateWinningLine = (squares: Board): number[] | null =>
+  WINNING_LINES.find(([a, b, c]) => squares[a] && squares[a] === squares[b] && squares[a] === squares[c]) ?? null
+
+/** "X" or "O" for a win, "Draw" for a full board, null while the game is still on. */
+const getResult = (squares: Board): Mark | "Draw" | null => {
+  const line = calculateWinningLine(squares)
+  if (line) return squares[line[0]]
+  return squares.every((square) => square !== null) ? "Draw" : null
+}
+
 const TicTacToe = () => {
-  const [board, setBoard] = useState(Array(9).fill(null))
+  const [board, setBoard] = useState<Board>(EMPTY_BOARD)
   const [isXNext, setIsXNext] = useState(true)
-  const [winner, setWinner] = useState<string | null>(null)
   const [isClient, setIsClient] = useState(false)
+  const jingleTimerRef = useRef<number | null>(null)
+
+  // The result is worked out from the board, so it can never lag a move behind.
+  const winner = useMemo(() => getResult(board), [board])
 
   useEffect(() => {
     setIsClient(true)
+    return () => {
+      if (jingleTimerRef.current !== null) window.clearTimeout(jingleTimerRef.current)
+    }
   }, [])
 
   const handleClick = (i: number) => {
@@ -22,52 +55,21 @@ const TicTacToe = () => {
     newBoard[i] = isXNext ? "X" : "O"
     setBoard(newBoard)
     setIsXNext(!isXNext)
-    // soft move tone
-    playTone(isXNext ? 420 : 360, 70, 0.04, "sine")
+
+    const result = getResult(newBoard)
+    if (result === "Draw") {
+      playTone(400, 120, 0.05, "sine")
+    } else if (result) {
+      playTone(500, 100, 0.05, "sine")
+      jingleTimerRef.current = window.setTimeout(() => playTone(600, 120, 0.05, "sine"), 120)
+    } else {
+      playTone(isXNext ? 420 : 360, 70, 0.04, "sine")
+    }
   }
 
-  useEffect(() => {
-    const calculateWinner = (squares: (string | null)[]) => {
-      const lines = [
-        [0, 1, 2],
-        [3, 4, 5],
-        [6, 7, 8],
-        [0, 3, 6],
-        [1, 4, 7],
-        [2, 5, 8],
-        [0, 4, 8],
-        [2, 4, 6],
-      ]
-      for (let i = 0; i < lines.length; i++) {
-        const [a, b, c] = lines[i]
-        if (
-          squares[a] &&
-          squares[a] === squares[b] &&
-          squares[a] === squares[c]
-        ) {
-          return squares[a]
-        }
-      }
-      return null
-    }
-
-    const newWinner = calculateWinner(board)
-    if (newWinner) {
-      setWinner(newWinner)
-      // win jingle
-      setTimeout(() => playTone(500, 100, 0.05, "sine"), 0)
-      setTimeout(() => playTone(600, 120, 0.05, "sine"), 120)
-    } else if (board.every((square) => square !== null)) {
-      setWinner("Draw")
-      // draw tone
-      playTone(400, 120, 0.05, "sine")
-    }
-  }, [board])
-
   const handleRestart = () => {
-    setBoard(Array(9).fill(null))
+    setBoard(EMPTY_BOARD)
     setIsXNext(true)
-    setWinner(null)
   }
 
   const renderSquare = (i: number) => {
@@ -120,30 +122,6 @@ const TicTacToe = () => {
         )}
       </motion.button>
     )
-  }
-
-  const calculateWinningLine = (squares: (string | null)[]) => {
-    const lines = [
-      [0, 1, 2],
-      [3, 4, 5],
-      [6, 7, 8],
-      [0, 3, 6],
-      [1, 4, 7],
-      [2, 5, 8],
-      [0, 4, 8],
-      [2, 4, 6],
-    ]
-    for (let i = 0; i < lines.length; i++) {
-      const [a, b, c] = lines[i]
-      if (
-        squares[a] &&
-        squares[a] === squares[b] &&
-        squares[a] === squares[c]
-      ) {
-        return lines[i]
-      }
-    }
-    return null
   }
 
   if (!isClient) {

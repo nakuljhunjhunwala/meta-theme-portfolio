@@ -4,165 +4,180 @@ import type React from "react"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { playTone } from "@/lib/audio"
 import { motion } from "framer-motion"
+import { isNotGameKey, isSpaceOnButton } from "./keyboard"
+
+interface Point {
+  x: number
+  y: number
+}
 
 const BOARD_SIZE = 20
-const INITIAL_SNAKE = [{ x: 10, y: 10 }]
-const INITIAL_FOOD = { x: 5, y: 5 }
-const INITIAL_DIRECTION = { x: 0, y: -1 }
+const INITIAL_SNAKE: Point[] = [{ x: 10, y: 10 }]
+const INITIAL_FOOD: Point = { x: 5, y: 5 }
+const INITIAL_DIRECTION: Point = { x: 0, y: -1 }
+const INITIAL_SPEED = 150 // ms per step
+const FASTEST_SPEED = 80
+const SPEED_STEP = 10
+const POINTS_PER_FOOD = 10
+const POINTS_PER_SPEED_UP = 50
+const MAX_QUEUED_TURNS = 2
+
+const KEY_DIRECTIONS: Record<string, Point> = {
+  arrowup: { x: 0, y: -1 },
+  w: { x: 0, y: -1 },
+  arrowdown: { x: 0, y: 1 },
+  s: { x: 0, y: 1 },
+  arrowleft: { x: -1, y: 0 },
+  a: { x: -1, y: 0 },
+  arrowright: { x: 1, y: 0 },
+  d: { x: 1, y: 0 },
+}
+
+const samePoint = (a: Point, b: Point) => a.x === b.x && a.y === b.y
+
+/** Picks a random free cell, or null when the snake fills the whole board. */
+const randomFreeCell = (snake: Point[]): Point | null => {
+  const free: Point[] = []
+  for (let x = 0; x < BOARD_SIZE; x++) {
+    for (let y = 0; y < BOARD_SIZE; y++) {
+      if (!snake.some((segment) => segment.x === x && segment.y === y)) free.push({ x, y })
+    }
+  }
+  return free.length ? free[Math.floor(Math.random() * free.length)] : null
+}
 
 const Snake = () => {
   const [isClient, setIsClient] = useState(false)
   const [snake, setSnake] = useState(INITIAL_SNAKE)
   const [food, setFood] = useState(INITIAL_FOOD)
-  const [direction, setDirection] = useState(INITIAL_DIRECTION)
   const [gameOver, setGameOver] = useState(false)
   const [score, setScore] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
-  const [speed, setSpeed] = useState(150)
-  
-  const gameLoopRef = useRef<NodeJS.Timeout | null>(null)
-  const directionRef = useRef(direction)
+  const [speed, setSpeed] = useState(INITIAL_SPEED)
+
+  // The live game is kept in refs so one step never works from stale values.
+  const snakeRef = useRef<Point[]>(INITIAL_SNAKE)
+  const foodRef = useRef<Point>(INITIAL_FOOD)
+  const scoreRef = useRef(0)
+  const directionRef = useRef<Point>(INITIAL_DIRECTION)
+  // Turns wait here and are applied one per step, so two quick key presses
+  // can never fold the snake back onto itself.
+  const turnQueueRef = useRef<Point[]>([])
 
   useEffect(() => {
     setIsClient(true)
   }, [])
 
-  const generateFood = useCallback((currentSnake: typeof snake) => {
-    let newFood
-    do {
-      newFood = {
-        x: Math.floor(Math.random() * BOARD_SIZE),
-        y: Math.floor(Math.random() * BOARD_SIZE)
-      }
-    } while (currentSnake.some(segment => segment.x === newFood.x && segment.y === newFood.y))
-    return newFood
-  }, [])
-
-  const resetGame = () => {
+  const resetGame = useCallback(() => {
+    snakeRef.current = INITIAL_SNAKE
+    foodRef.current = INITIAL_FOOD
+    scoreRef.current = 0
+    directionRef.current = INITIAL_DIRECTION
+    turnQueueRef.current = []
     setSnake(INITIAL_SNAKE)
     setFood(INITIAL_FOOD)
-    setDirection(INITIAL_DIRECTION)
-    directionRef.current = INITIAL_DIRECTION
     setGameOver(false)
     setScore(0)
     setIsPaused(false)
-    setSpeed(150)
-  }
+    setIsPlaying(false)
+    setSpeed(INITIAL_SPEED)
+  }, [])
 
-  const startGame = () => {
-    if (!isPlaying) {
-      resetGame()
-      setIsPlaying(true)
-      playTone(420, 120, 0.045, 'sine')
-    }
-  }
+  const startGame = useCallback(() => {
+    if (isPlaying) return
+    resetGame()
+    setIsPlaying(true)
+    playTone(420, 120, 0.045, 'sine')
+  }, [isPlaying, resetGame])
 
-  const togglePause = () => {
-    if (isPlaying && !gameOver) {
-      setIsPaused(!isPaused)
-      playTone(isPaused ? 360 : 280, 80, 0.035, 'sine')
-    }
-  }
+  const togglePause = useCallback(() => {
+    if (!isPlaying || gameOver) return
+    playTone(isPaused ? 360 : 280, 80, 0.035, 'sine')
+    setIsPaused(!isPaused)
+  }, [isPlaying, gameOver, isPaused])
+
+  const endGame = useCallback(() => {
+    setGameOver(true)
+    setIsPlaying(false)
+    playTone(240, 200, 0.055, 'sine')
+  }, [])
 
   const moveSnake = useCallback(() => {
-    if (gameOver || isPaused) return
+    const nextTurn = turnQueueRef.current.shift()
+    if (nextTurn) directionRef.current = nextTurn
 
-    setSnake(currentSnake => {
-      const newSnake = [...currentSnake]
-      const head = { ...newSnake[0] }
-      const currentDirection = directionRef.current
+    const body = snakeRef.current
+    const head = { x: body[0].x + directionRef.current.x, y: body[0].y + directionRef.current.y }
 
-      head.x += currentDirection.x
-      head.y += currentDirection.y
+    if (head.x < 0 || head.x >= BOARD_SIZE || head.y < 0 || head.y >= BOARD_SIZE) {
+      endGame()
+      return
+    }
 
-      // Check wall collision
-      if (head.x < 0 || head.x >= BOARD_SIZE || head.y < 0 || head.y >= BOARD_SIZE) {
-        setGameOver(true)
-        setIsPlaying(false)
-        playTone(240, 200, 0.055, 'sine')
-        return currentSnake
-      }
+    const ateFood = samePoint(head, foodRef.current)
+    // The tail moves out of the way this step unless the snake is growing.
+    const solidBody = ateFood ? body : body.slice(0, -1)
+    if (solidBody.some((segment) => samePoint(segment, head))) {
+      endGame()
+      return
+    }
 
-      // Check self collision
-      if (newSnake.some(segment => segment.x === head.x && segment.y === head.y)) {
-        setGameOver(true)
-        setIsPlaying(false)
-        playTone(240, 200, 0.055, 'sine')
-        return currentSnake
-      }
+    const nextSnake = [head, ...solidBody]
+    snakeRef.current = nextSnake
+    setSnake(nextSnake)
+    if (!ateFood) return
 
-      newSnake.unshift(head)
+    scoreRef.current += POINTS_PER_FOOD
+    setScore(scoreRef.current)
+    playTone(480, 80, 0.04, 'sine')
+    if (scoreRef.current % POINTS_PER_SPEED_UP === 0) {
+      setSpeed((current) => Math.max(FASTEST_SPEED, current - SPEED_STEP))
+      playTone(540, 90, 0.04, 'sine')
+    }
 
-      // Check food collision
-      if (head.x === food.x && head.y === food.y) {
-        setScore(prevScore => {
-          const newScore = prevScore + 10
-          // Increase speed every 50 points
-          if (newScore % 50 === 0) {
-            setSpeed(prevSpeed => Math.max(80, prevSpeed - 10))
-            playTone(540, 90, 0.04, 'sine')
-          }
-          return newScore
-        })
-        setFood(generateFood(newSnake))
-        playTone(480, 80, 0.04, 'sine')
-      } else {
-        newSnake.pop()
-      }
-
-      return newSnake
-    })
-  }, [gameOver, isPaused, food, generateFood])
+    const nextFood = randomFreeCell(nextSnake)
+    if (!nextFood) {
+      endGame() // board is full: nothing left to eat
+      return
+    }
+    foodRef.current = nextFood
+    setFood(nextFood)
+  }, [endGame])
 
   useEffect(() => {
-    if (isPlaying && !gameOver && !isPaused) {
-      gameLoopRef.current = setInterval(moveSnake, speed)
-    }
-    
-    return () => {
-      if (gameLoopRef.current) {
-        clearInterval(gameLoopRef.current)
-      }
-    }
+    if (!isPlaying || gameOver || isPaused) return
+    const timer = setInterval(moveSnake, speed)
+    return () => clearInterval(timer)
   }, [moveSnake, speed, isPlaying, gameOver, isPaused])
 
-  const handleKeyPress = useCallback((e: KeyboardEvent) => {
-    if (!isPlaying || isPaused || gameOver) return
+  const queueTurn = useCallback((turn: Point) => {
+    const queue = turnQueueRef.current
+    if (queue.length >= MAX_QUEUED_TURNS) return
+    // Compare with the last turn already planned, not the last one drawn.
+    const heading = queue[queue.length - 1] ?? directionRef.current
+    const sameAxis = heading.x === turn.x || heading.y === turn.y
+    const isHorizontal = heading.x !== 0
+    if (sameAxis && (isHorizontal ? turn.x !== 0 : turn.y !== 0)) return // same way or straight back
+    queue.push(turn)
+  }, [])
 
-    const { x, y } = directionRef.current
-    
-    switch (e.key) {
-      case 'ArrowUp':
-        if (y === 0) {
-          directionRef.current = { x: 0, y: -1 }
-          setDirection({ x: 0, y: -1 })
-        }
-        break
-      case 'ArrowDown':
-        if (y === 0) {
-          directionRef.current = { x: 0, y: 1 }
-          setDirection({ x: 0, y: 1 })
-        }
-        break
-      case 'ArrowLeft':
-        if (x === 0) {
-          directionRef.current = { x: -1, y: 0 }
-          setDirection({ x: -1, y: 0 })
-        }
-        break
-      case 'ArrowRight':
-        if (x === 0) {
-          directionRef.current = { x: 1, y: 0 }
-          setDirection({ x: 1, y: 0 })
-        }
-        break
-      case ' ':
-        e.preventDefault()
-        togglePause()
-        break
+  const handleKeyPress = useCallback((e: KeyboardEvent) => {
+    if (isNotGameKey(e) || isSpaceOnButton(e)) return
+    if (e.key === ' ') {
+      e.preventDefault()
+      if (e.repeat) return
+      // Space starts a new game, and pauses or resumes one in progress
+      if (isPlaying) togglePause()
+      else startGame()
+      return
     }
-  }, [isPlaying, isPaused, gameOver])
+
+    const turn = KEY_DIRECTIONS[e.key.toLowerCase()]
+    if (!turn || !isPlaying || isPaused || gameOver) return
+    e.preventDefault() // stop the arrow keys from scrolling the page
+    queueTurn(turn)
+  }, [isPlaying, isPaused, gameOver, togglePause, startGame, queueTurn])
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyPress)
@@ -170,17 +185,9 @@ const Snake = () => {
   }, [handleKeyPress])
 
   // Mobile touch controls
-  const handleTouchDirection = (newDirection: { x: number; y: number }) => {
+  const handleTouchDirection = (newDirection: Point) => {
     if (!isPlaying || isPaused || gameOver) return
-
-    const { x, y } = directionRef.current
-    
-    // Prevent reverse direction
-    if ((newDirection.x === -x && newDirection.y === -y) || 
-        (newDirection.x === x && newDirection.y === y)) return
-
-    directionRef.current = newDirection
-    setDirection(newDirection)
+    queueTurn(newDirection)
   }
 
   if (!isClient) return null
@@ -206,6 +213,7 @@ const Snake = () => {
         style={{
           width: Math.min(400, window.innerWidth - 40),
           height: Math.min(400, window.innerWidth - 40),
+          boxSizing: 'content-box', // the border sits outside the grid, so the last row and column fit
           backgroundImage: `
             linear-gradient(90deg, rgba(0, 255, 0, 0.05) 1px, transparent 1px),
             linear-gradient(rgba(0, 255, 0, 0.05) 1px, transparent 1px)
