@@ -351,7 +351,7 @@ export default function RetroPortfolio() {
             initial={{ opacity: 0, y: -100 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -100 }}
-            className="fixed top-12 sm:top-24 right-2 sm:right-4 z-[60] bg-yellow-400 text-black p-3 sm:p-4 rounded-lg border-4 border-yellow-600 shadow-lg"
+            className="fixed bottom-20 left-2 right-20 sm:bottom-auto sm:left-auto sm:top-24 sm:right-4 z-[60] bg-yellow-400 text-black text-xs sm:text-base p-2 sm:p-4 rounded-lg border-4 border-yellow-600 shadow-lg"
           >
             <div className="flex items-center space-x-2">
               <Trophy className="w-6 h-6" />

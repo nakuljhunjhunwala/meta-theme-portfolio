@@ -353,19 +353,6 @@
     box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.5);
   }
 
-  /* Terminal theme components */
-  .terminal-button {
-    @apply bg-transparent text-terminal-green border border-terminal-green px-4 py-2 font-mono text-sm transition-all duration-200;
-  }
-
-  .terminal-button:hover {
-    @apply bg-terminal-green text-black;
-  }
-
-  .terminal-cursor {
-    @apply animate-terminal-cursor;
-  }
-
   /* Utility components */
   .fade-in-up {
     @apply animate-fade-in-up;

@@ -44,18 +44,9 @@ function PhysicsCanvasComponent({
   }, [dimensions])
 
   useEffect(() => {
-    console.log('🔄 useEffect triggered!')
-    console.log('🏗️ isPhysicsReady:', isPhysicsReady)
-    console.log('📋 bucketList?.length:', bucketList?.length)
-    console.log('🌍 worldRef.current exists:', !!worldRef.current)
     
     if (isPhysicsReady && bucketList?.length > 0) {
-      console.log('✅ useEffect: All conditions met, calling dropInDreams')
       setTimeout(() => dropInDreams(), 100) // Small delay to ensure everything is ready
-    } else {
-      console.log('❌ useEffect: Conditions not met')
-      console.log('   - isPhysicsReady:', isPhysicsReady)
-      console.log('   - bucketList.length:', bucketList?.length)
     }
   }, [isPhysicsReady, bucketList])
 
@@ -136,7 +127,6 @@ function PhysicsCanvasComponent({
     
     // Force drop dreams after a short delay to ensure everything is ready
     setTimeout(() => {
-      console.log('Manual trigger: Forcing dropInDreams after initialization')
       dropInDreams()
     }, 500)
   }
@@ -159,10 +149,8 @@ function PhysicsCanvasComponent({
       if (y > dimensions.height + 100) return
 
       // Calculate pill dimensions based on actual text width
-      ctx.font = 'bold 14px monospace' // Retro monospace font
-      const textMetrics = ctx.measureText(dreamData.title)
-      const pillWidth = Math.max(100, textMetrics.width + 40) // Add padding
-      const pillHeight = 42
+      const { fontSize, pillHeight } = pillStyle(dimensions.width)
+      const pillWidth: number = dreamData.width
 
       ctx.save()
       ctx.translate(x, y)
@@ -195,15 +183,15 @@ function PhysicsCanvasComponent({
 
       // Pixel-perfect text - larger font size
       ctx.fillStyle = 'white'
-      ctx.font = 'bold 14px monospace'
+      ctx.font = `bold ${fontSize}px monospace`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       
       // Black text outline for retro look
       ctx.strokeStyle = '#000000'
       ctx.lineWidth = 3
-      ctx.strokeText(dreamData.title, 0, 0)
-      ctx.fillText(dreamData.title, 0, 0)
+      ctx.strokeText(dreamData.title, 0, 0, pillWidth - 14)
+      ctx.fillText(dreamData.title, 0, 0, pillWidth - 14)
 
       if (dreamData.completed) {
         // Retro strike through for completed dreams
@@ -223,12 +211,10 @@ function PhysicsCanvasComponent({
     if (!worldRef.current) return
 
     const thickness = 50 // Much thicker walls to prevent escape
-    const bucketWidth = dimensions.width - 80
-    const bucketHeight = dimensions.height - 40
-    const bucketBottom = dimensions.height - 20
+    const bucketWidth = dimensions.width
+    const bucketBottom = dimensions.height - 6
 
     // Create much stronger boundaries - should be virtually unbreakable
-    console.log('Creating boundaries for dimensions:', dimensions.width, 'x', dimensions.height)
     
     const boundaries = [
       // Bottom - super thick and wide
@@ -240,7 +226,7 @@ function PhysicsCanvasComponent({
         friction: 0.8
       }),
       // Left wall - much taller and thicker
-      Matter.Bodies.rectangle(40 + thickness / 2, dimensions.height / 2, thickness, dimensions.height + 400, { 
+      Matter.Bodies.rectangle(-thickness / 2, dimensions.height / 2, thickness, dimensions.height + 400, { 
         isStatic: true,
         render: { visible: false },
         label: 'left',
@@ -248,7 +234,7 @@ function PhysicsCanvasComponent({
         friction: 0.8
       }),
       // Right wall - much taller and thicker  
-      Matter.Bodies.rectangle(dimensions.width - 40 - thickness / 2, dimensions.height / 2, thickness, dimensions.height + 400, { 
+      Matter.Bodies.rectangle(dimensions.width + thickness / 2, dimensions.height / 2, thickness, dimensions.height + 400, { 
         isStatic: true,
         render: { visible: false },
         label: 'right',
@@ -284,10 +270,11 @@ function PhysicsCanvasComponent({
     // Calculate pill dimensions based on actual text measurement
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')!
-    ctx.font = 'bold 14px monospace'
+    const { fontSize, pillHeight } = pillStyle(dimensions.width)
+    ctx.font = `bold ${fontSize}px monospace`
     const textMetrics = ctx.measureText(dream.title)
-    const pillWidth = Math.max(80, Math.min(textMetrics.width + 30, dimensions.width - 60)) // Constrain to bucket width
-    const pillHeight = 36 // Slightly smaller for mobile
+    // Never wider than most of the bucket, or the labels jam instead of falling.
+    const pillWidth = Math.max(80, Math.min(textMetrics.width + 24, dimensions.width * 0.8))
 
     const body = Matter.Bodies.rectangle(x, y, pillWidth, pillHeight, {
       render: {
@@ -306,25 +293,20 @@ function PhysicsCanvasComponent({
       title: dream.title,
       color: dream.color,
       completed: dream.completed,
-      icon: dream.icon
+      icon: dream.icon,
+      width: pillWidth
     }
 
     return body
   }
 
   const dropInDreams = () => {
-    console.log('🚀 dropInDreams called!')
-    console.log('🌍 worldRef.current:', !!worldRef.current)
-    console.log('🪣 bucketList:', bucketList)
-    console.log('📊 bucketList.length:', bucketList?.length)
     
     if (!worldRef.current || typeof window === 'undefined') {
-      console.log('❌ dropInDreams: No world or not in browser')
       return
     }
 
     if (!bucketList || bucketList.length === 0) {
-      console.log('❌ dropInDreams: No bucket list items found!')
       return
     }
 
@@ -336,13 +318,13 @@ function PhysicsCanvasComponent({
     })
     dreamBodies.current = []
 
-    console.log('✅ dropInDreams: Dropping', bucketList.length, 'dreams simultaneously')
 
     // Create all dreams simultaneously with safe positioning
     bucketList.forEach((dream, i) => {
       // Safe distribution across bucket width
-      const spacing = Math.max(40, (dimensions.width - 160) / bucketList.length)
-      const startX = 80 + (i * spacing) + (Math.random() * 20 - 10) // Smaller randomness
+      const margin = dimensions.width * 0.3
+      const spacing = (dimensions.width - margin * 2) / bucketList.length
+      const startX = margin + (i * spacing) + (Math.random() * 20 - 10)
       const startY = -80 - (i * 15) // Start closer, more stagger
       
       try {
@@ -351,19 +333,16 @@ function PhysicsCanvasComponent({
         Matter.Body.setVelocity(dreamBody, { x: 0, y: 1 })
         dreamBodies.current.push(dreamBody)
         Matter.World.add(worldRef.current!, dreamBody)
-        console.log(`Added dream ${i + 1}/${bucketList.length}: ${dream.title}`)
       } catch (error) {
         console.error(`Error creating dream "${dream.title}":`, error)
       }
     })
     
-    console.log('dropInDreams: All', dreamBodies.current.length, 'dreams released! 🚀')
   }
 
   const enhancePhysicsEngine = (Matter: any, engine: any) => {
     // Disabled escape detection to allow natural physics and collisions
     // The strong boundary walls should contain the dreams naturally
-    console.log('enhancePhysicsEngine: Escape detection disabled for natural physics')
     
     // Only reset for extreme physics glitches (way outside canvas)
     Matter.Events.on(engine, 'beforeUpdate', () => {
@@ -372,7 +351,6 @@ function PhysicsCanvasComponent({
         
         // Only reset if EXTREMELY far outside (real physics bugs only)
         if (x < -1000 || x > dimensions.width + 1000 || y > dimensions.height + 1000 || y < -1000) {
-          console.log(`Real physics glitch detected - dream at (${x.toFixed(1)}, ${y.toFixed(1)}) - resetting`)
           // Drop back in from top instead of placing in center
           Matter.Body.setPosition(body, {
             x: Math.random() * (dimensions.width - 100) + 50,
@@ -543,7 +521,6 @@ function PhysicsCanvasComponent({
         <div className="absolute -top-16 left-1/2 transform -translate-x-1/2">
           <button 
             onClick={() => {
-              console.log('🎯 Manual drop button clicked!')
               dropInDreams()
             }}
             className="px-4 py-2 min-h-[44px] bg-yellow-500 hover:bg-yellow-400 active:bg-yellow-600 active:scale-95 text-black font-bold border-2 border-black rounded pixel-text text-xs retro-button-3d transition-all"
@@ -615,64 +592,47 @@ function PhysicsCanvasComponent({
   )
 }
 
+/** Label text and height for a bucket of the given width: smaller in a phone-sized bucket. */
+function pillStyle(bucketWidth: number): { fontSize: number; pillHeight: number } {
+  return bucketWidth < 420 ? { fontSize: 11, pillHeight: 30 } : { fontSize: 14, pillHeight: 36 }
+}
+
+/** Bucket height for a given bucket width. Short on phones, where the bucket takes touches and cannot be scrolled over. */
+function bucketHeight(width: number): number {
+  if (width < 420) return 360
+  return width < 660 ? 520 : 560
+}
+
 // Main Physics Dreams Bucket Component - SAME LOGIC, RETRO STYLING
 const RetroPhysicsBucket = () => {
   const [isClient, setIsClient] = useState(false)
 
-  // Enhanced responsive dimensions for better mobile experience
-  const [dimensions, setDimensions] = useState({
-    width: 700,
-    height: 500
-  })
+  /** The bucket is as wide as the space it is given, up to 800px. */
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const [dimensions, setDimensions] = useState({ width: 700, height: 560 })
 
   useEffect(() => {
     setIsClient(true)
-    
+    const wrapper = wrapperRef.current
+    if (!wrapper) return
+
     const updateDimensions = () => {
-      const screenWidth = window.innerWidth
-      const screenHeight = window.innerHeight
-      
-      if (screenWidth < 640) {
-        // Mobile - much wider and taller
-        setDimensions({
-          width: Math.min(screenWidth - 20, 380), // Increased width
-          height: Math.min(screenHeight * 0.6, 500) // Adaptive height
-        })
-      } else if (screenWidth < 1024) {
-        // Tablet
-        setDimensions({
-          width: Math.min(screenWidth - 60, 650),
-          height: 520
-        })
-      } else {
-        // Desktop
-        setDimensions({
-          width: Math.min(screenWidth - 200, 800),
-          height: 560
-        })
-      }
+      const width = Math.min(Math.floor(wrapper.clientWidth), 800)
+      if (width <= 0) return
+      // Only a new width rebuilds the bucket: a phone's address bar hiding must not empty it.
+      setDimensions((current) => (current.width === width ? current : { width, height: bucketHeight(width) }))
     }
-    
+
     updateDimensions()
-    window.addEventListener('resize', updateDimensions)
-    return () => window.removeEventListener('resize', updateDimensions)
+    const observer = new ResizeObserver(updateDimensions)
+    observer.observe(wrapper)
+    return () => observer.disconnect()
   }, [])
 
   const stats = getBucketListStats()
 
-  if (!isClient) {
-    return (
-      <div className="flex items-center justify-center min-h-[300px] sm:min-h-[400px]">
-        <div className="text-center text-white">
-          <div className="animate-spin w-12 h-12 border-3 border-yellow-400 border-t-transparent rounded-full mx-auto mb-4"></div>
-          <div className="text-sm sm:text-lg pixel-text">Loading Physics Dreams Bucket...</div>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className="w-full min-h-screen py-4 sm:py-8">
+    <div ref={wrapperRef} className="w-full py-2 sm:py-8">
       {/* Retro Header */}
       <motion.div 
         className="text-center mb-6"
@@ -680,10 +640,10 @@ const RetroPhysicsBucket = () => {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
-        <h2 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold mb-4 text-yellow-400 pixel-text">
+        <h2 className="text-base sm:text-2xl md:text-3xl lg:text-4xl font-bold mb-3 sm:mb-4 text-yellow-400 pixel-text">
           🪣 DREAMS BUCKET
         </h2>
-        <p className="text-white text-xs sm:text-sm md:text-base pixel-text max-w-xs sm:max-w-md lg:max-w-lg mx-auto px-2 leading-relaxed">
+        <p className="text-white text-[10px] sm:text-sm md:text-base pixel-text max-w-xs sm:max-w-md lg:max-w-lg mx-auto px-2 leading-relaxed">
           Interactive physics sandbox for your aspirations
         </p>
       </motion.div>
@@ -696,9 +656,9 @@ const RetroPhysicsBucket = () => {
         transition={{ delay: 0.2, duration: 0.5 }}
       >
         {[
-          { label: 'Dreams', shortLabel: 'Total', value: stats.total, icon: '🎯', color: 'bg-blue-500' },
-          { label: 'Done', shortLabel: 'Complete', value: stats.completed, icon: '✅', color: 'bg-green-500' },
-          { label: 'Active', shortLabel: 'Progress', value: stats.pending, icon: '🚀', color: 'bg-orange-500' }
+          { label: 'Dreams', shortLabel: 'Dreams', value: stats.total, icon: '🎯', color: 'bg-blue-500' },
+          { label: 'Done', shortLabel: 'Done', value: stats.completed, icon: '✅', color: 'bg-green-500' },
+          { label: 'Active', shortLabel: 'Active', value: stats.pending, icon: '🚀', color: 'bg-orange-500' }
         ].map((stat, index) => (
           <motion.div 
             key={stat.label} 
@@ -711,7 +671,7 @@ const RetroPhysicsBucket = () => {
             <div className="text-sm sm:text-lg md:text-xl lg:text-2xl font-bold text-white mb-1 pixel-text">
               {stat.icon} {stat.value}
             </div>
-            <div className="text-white text-xs sm:text-sm md:text-base pixel-text leading-tight break-words">
+            <div className="text-white text-[10px] sm:text-sm md:text-base pixel-text leading-tight">
               <span className="hidden sm:inline">{stat.label}</span>
               <span className="sm:hidden">{stat.shortLabel}</span>
             </div>
@@ -727,12 +687,12 @@ const RetroPhysicsBucket = () => {
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.8, delay: 0.4 }}
       >
-        <PhysicsCanvas dimensions={dimensions} />
+        {isClient && <PhysicsCanvas key={dimensions.width} dimensions={dimensions} />}
       </motion.div>
 
       {/* Retro Instructions */}
       <motion.div 
-        className="text-center mt-6 bg-black border-2 sm:border-4 border-yellow-400 rounded p-3 sm:p-4 pixel-perfect retro-container mx-2 sm:mx-4"
+        className="text-center mt-6 bg-black border-2 sm:border-4 border-yellow-400 rounded p-3 sm:p-4 pixel-perfect retro-container sm:mx-4"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.8 }}
@@ -740,7 +700,7 @@ const RetroPhysicsBucket = () => {
         <div className="text-yellow-400 text-xs sm:text-sm md:text-base font-bold pixel-text mb-2">
           🎮 RETRO CONTROLS
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-xs sm:text-sm pixel-text text-white">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 text-[10px] sm:text-sm pixel-text text-white">
           <div className="flex items-center justify-center gap-2 p-2 bg-gray-800/50 rounded">
             <span>🖱️</span>
             <span className="text-center break-words">Click & drag dreams</span>

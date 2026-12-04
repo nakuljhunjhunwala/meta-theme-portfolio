@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic"
 import { usePortfolioStore } from "@/stores/portfolioStore"
 import RetroPortfolio from "./themes/RetroPortfolio"
-import TerminalPortfolio from "./themes/TerminalPortfolio"
 import NeumorphismPortfolio from "./themes/NeumorphismPortfolio"
 import NeoBrutalistPortfolio from "./themes/NeoBrutalistPortfolio"
 import ThemeSwitcher from "./ThemeSwitcher"
@@ -29,8 +28,13 @@ const CodePortfolio = dynamic(() => import("./themes/code/CodePortfolio"), {
   loading: () => <div className="min-h-screen bg-[#1f1f1f]" />,
 })
 
+const TerminalPortfolio = dynamic(() => import("./themes/terminal/TerminalPortfolio"), {
+  ssr: false,
+  loading: () => <div className="min-h-screen bg-[#0a0a0a]" />,
+})
+
 /** Themes that bring their own theme list and "Ask AI" buttons, so the shared floating ones are left out. */
-const THEMES_WITH_OWN_CONTROLS: readonly string[] = ["arcade", "glass", "code"]
+const THEMES_WITH_OWN_CONTROLS: readonly string[] = ["arcade", "glass", "code", "terminal"]
 
 type PortfolioTheme = "retro" | "code" | "glass" | "terminal" | "neuro" | "brutal" | "arcade"
 
@@ -88,7 +92,7 @@ export default function ThemePortfolio({ theme }: ThemePortfolioProps) {
       {renderTheme()}
       {!THEMES_WITH_OWN_CONTROLS.includes(currentTheme) && (
         <>
-          <ThemeSwitcher />
+          <ThemeSwitcher theme={currentTheme} />
           <ChatBubble />
         </>
       )}

@@ -1,0 +1,209 @@
+/* The floating theme switch. One layout, with a skin per theme set by data-skin on .ts-root.
+   Skins only change the variables and a few shapes below. */
+
+.ts-root {
+  --ts-panel: #ffffff;
+  --ts-ink: #111827;
+  --ts-dim: #6b7280;
+  --ts-line: #e5e7eb;
+  --ts-accent: #a855f7;
+  --ts-radius: 16px;
+  --ts-item-radius: 12px;
+  --ts-font: inherit;
+
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  font-family: var(--ts-font);
+  color: var(--ts-ink);
+}
+.dark .ts-root:not([data-skin]) { --ts-panel: #1f2937; --ts-ink: #ffffff; --ts-dim: #d1d5db; --ts-line: #374151; }
+.ts-root *, .ts-root *::before, .ts-root *::after { box-sizing: border-box; }
+.ts-root button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+
+/* ---------- the round button ---------- */
+.ts-toggle {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .25);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.ts-root .ts-toggle { color: #ffffff; background: linear-gradient(90deg, #a855f7, #ec4899); }
+.ts-toggle:hover { transform: scale(1.08); }
+.ts-toggle:active { transform: scale(.96); }
+.ts-toggle svg { width: 26px; height: 26px; }
+/* A slow ring that draws the eye to the button while the list is closed. */
+.ts-root:not([data-skin]) .ts-toggle[aria-expanded="false"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(168, 85, 247, .35);
+  z-index: -1;
+  animation: ts-ring 2.5s ease-in-out infinite;
+}
+@keyframes ts-ring { 0%, 100% { transform: scale(1); opacity: .7; } 50% { transform: scale(1.6); opacity: 0; } }
+
+/* ---------- the list ---------- */
+.ts-backdrop { position: fixed; inset: 0; }
+.ts-panel {
+  position: absolute;
+  right: 0;
+  bottom: 76px;
+  width: 320px;
+  padding: 16px;
+  background: var(--ts-panel);
+  border: 1px solid var(--ts-line);
+  border-radius: var(--ts-radius);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, .25);
+  animation: ts-rise .16s ease-out both;
+}
+@keyframes ts-rise { from { opacity: 0; transform: translateY(12px); } }
+.ts-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ts-title { margin: 0; font-size: 17px; font-weight: 700; }
+.ts-root .ts-home { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ts-dim); }
+.ts-root .ts-home:hover { color: var(--ts-ink); }
+.ts-home svg { width: 16px; height: 16px; }
+.ts-root .ts-close { display: none; width: 34px; height: 34px; place-items: center; }
+.ts-close svg { width: 20px; height: 20px; }
+.ts-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ts-root .ts-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  text-align: left;
+  font-weight: 600;
+  border: 2px solid var(--ts-line);
+  border-radius: var(--ts-item-radius);
+  transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease, background-color .12s ease;
+}
+.ts-root .ts-item:hover { border-color: var(--ts-accent); }
+.ts-root .ts-item[aria-current] { border-color: var(--ts-accent); background: color-mix(in srgb, var(--ts-accent) 12%, transparent); }
+.ts-icon { flex: none; width: 38px; height: 38px; display: grid; place-items: center; font-size: 19px; border-radius: 9px; background: color-mix(in srgb, var(--ts-accent) 16%, transparent); }
+.ts-name { flex: 1; min-width: 0; }
+.ts-active { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ts-accent); }
+
+/* ---------- first-visit hint ---------- */
+.ts-guide { position: absolute; right: 0; bottom: 76px; width: 260px; padding: 16px; text-align: center; background: var(--ts-panel); border: 1px solid var(--ts-line); border-radius: var(--ts-radius); box-shadow: 0 24px 48px rgba(0, 0, 0, .25); animation: ts-rise .2s ease-out both; }
+.ts-guide h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+.ts-guide p { margin: 0 0 12px; font-size: 14px; color: var(--ts-dim); }
+.ts-root .ts-guide button { width: 100%; padding: 8px 14px; font-weight: 700; color: #ffffff; background: var(--ts-accent); border-radius: 999px; }
+
+/* ---------- skin: Neumorphism. Soft raised shapes cut from the page's own grey. ---------- */
+.ts-root[data-skin="neuro"] {
+  --ts-panel: #dde1e7;
+  --ts-ink: #374151;
+  --ts-dim: #6b7280;
+  --ts-line: transparent;
+  --ts-accent: #667eea;
+  --ts-radius: 26px;
+  --ts-item-radius: 16px;
+  --ts-raised: 7px 7px 14px #a3b1c6, -7px -7px 14px #ffffff;
+  --ts-raised-small: 4px 4px 8px #a3b1c6, -4px -4px 8px #ffffff;
+  --ts-pressed: inset 4px 4px 8px #a3b1c6, inset -4px -4px 8px #ffffff;
+}
+.ts-root[data-skin="neuro"] .ts-toggle { color: var(--ts-accent); background: var(--ts-panel); box-shadow: var(--ts-raised); }
+.ts-root[data-skin="neuro"] .ts-toggle:hover { transform: none; color: #4c5fd5; }
+.ts-root[data-skin="neuro"] .ts-toggle:active,
+.ts-root[data-skin="neuro"] .ts-toggle[aria-expanded="true"] { transform: none; box-shadow: var(--ts-pressed); }
+.ts-root[data-skin="neuro"] .ts-panel,
+.ts-root[data-skin="neuro"] .ts-guide { border: 0; box-shadow: 12px 12px 28px #a3b1c6, -12px -12px 28px #ffffff; }
+.ts-root[data-skin="neuro"] .ts-item { border: 0; box-shadow: var(--ts-raised-small); }
+.ts-root[data-skin="neuro"] .ts-item:hover { color: var(--ts-accent); }
+.ts-root[data-skin="neuro"] .ts-item:active,
+.ts-root[data-skin="neuro"] .ts-item[aria-current] { background: transparent; color: var(--ts-accent); box-shadow: var(--ts-pressed); }
+.ts-root[data-skin="neuro"] .ts-icon { background: var(--ts-panel); border-radius: 12px; box-shadow: inset 2px 2px 5px #a3b1c6, inset -2px -2px 5px #ffffff; }
+.ts-root[data-skin="neuro"] .ts-item[aria-current] .ts-icon { box-shadow: var(--ts-raised-small); }
+.ts-root[data-skin="neuro"] .ts-home { padding: 6px 12px; border-radius: 999px; box-shadow: var(--ts-raised-small); }
+.ts-root[data-skin="neuro"] .ts-home:active { box-shadow: var(--ts-pressed); }
+.ts-root[data-skin="neuro"] .ts-close { border-radius: 50%; color: var(--ts-accent); box-shadow: var(--ts-raised-small); }
+.ts-root[data-skin="neuro"] .ts-guide button { color: var(--ts-accent); background: var(--ts-panel); box-shadow: var(--ts-raised-small); }
+
+/* ---------- skin: Neo-Brutalism. Thick black lines, flat colour, hard shadows. ---------- */
+.ts-root[data-skin="brutal"] {
+  --ts-panel: #fafafa;
+  --ts-ink: #000000;
+  --ts-dim: #000000;
+  --ts-line: #000000;
+  --ts-accent: #ffd600;
+  --ts-radius: 0;
+  --ts-item-radius: 0;
+}
+.ts-root[data-skin="brutal"] .ts-toggle { color: #000000; background: #ffd600; border: 4px solid #000000; border-radius: 0; box-shadow: 5px 5px 0 #000000; }
+.ts-root[data-skin="brutal"] .ts-toggle:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 #000000; }
+.ts-root[data-skin="brutal"] .ts-toggle:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 #000000; }
+.ts-root[data-skin="brutal"] .ts-toggle[aria-expanded="true"] { background: #ff4081; }
+.ts-root[data-skin="brutal"] .ts-panel,
+.ts-root[data-skin="brutal"] .ts-guide { border: 4px solid #000000; box-shadow: 8px 8px 0 #000000; }
+.ts-root[data-skin="brutal"] .ts-title,
+.ts-root[data-skin="brutal"] .ts-guide h3 { font-weight: 900; text-transform: uppercase; letter-spacing: -.01em; }
+.ts-root[data-skin="brutal"] .ts-item { border: 3px solid #000000; background: #ffffff; font-weight: 800; text-transform: uppercase; font-size: 14px; }
+.ts-root[data-skin="brutal"] .ts-item:hover { border-color: #000000; transform: translate(-2px, -2px); box-shadow: 4px 4px 0 #000000; }
+.ts-root[data-skin="brutal"] .ts-item:active { transform: none; box-shadow: none; }
+.ts-root[data-skin="brutal"] .ts-item[aria-current] { border-color: #000000; background: #ffd600; box-shadow: 4px 4px 0 #000000; }
+.ts-root[data-skin="brutal"] .ts-icon { background: #ede7f6; border: 2px solid #000000; border-radius: 0; }
+.ts-root[data-skin="brutal"] .ts-active { color: #000000; }
+.ts-root[data-skin="brutal"] .ts-home { padding: 4px 10px; color: #ffffff; background: #000000; font-weight: 800; text-transform: uppercase; font-size: 12px; }
+.ts-root[data-skin="brutal"] .ts-home:hover { color: #ffd600; }
+.ts-root[data-skin="brutal"] .ts-close { background: #ff4081; border: 3px solid #000000; }
+.ts-root[data-skin="brutal"] .ts-guide button { color: #000000; background: #ffd600; border: 3px solid #000000; border-radius: 0; text-transform: uppercase; font-weight: 900; }
+
+/* ---------- skin: Retro Gaming. A black game menu with pixel type and chunky blocks. ---------- */
+.ts-root[data-skin="retro"] {
+  --ts-panel: #000000;
+  --ts-ink: #ffffff;
+  --ts-dim: #facc15;
+  --ts-line: #facc15;
+  --ts-accent: #facc15;
+  --ts-radius: 0;
+  --ts-item-radius: 0;
+  --ts-pixel: var(--font-press-start), var(--font-mono), monospace;
+}
+.ts-root[data-skin="retro"] .ts-toggle { color: #000000; background: #facc15; border: 4px solid #000000; border-radius: 0; box-shadow: inset -4px -4px 0 #ca8a04, inset 4px 4px 0 #fef08a, 4px 4px 0 rgba(0, 0, 0, .6); }
+.ts-root[data-skin="retro"] .ts-toggle:hover { transform: translateY(-3px); }
+.ts-root[data-skin="retro"] .ts-toggle:active { transform: translateY(2px); }
+.ts-root[data-skin="retro"] .ts-panel,
+.ts-root[data-skin="retro"] .ts-guide { border: 4px solid #facc15; box-shadow: 6px 6px 0 rgba(0, 0, 0, .6); }
+.ts-root[data-skin="retro"] .ts-title,
+.ts-root[data-skin="retro"] .ts-guide h3 { font-family: var(--ts-pixel); font-size: 12px; color: #facc15; text-transform: uppercase; }
+.ts-root[data-skin="retro"] .ts-guide h3 { margin-bottom: 10px; }
+.ts-root[data-skin="retro"] .ts-item { color: #ffffff; background: #16a34a; border: 3px solid #14532d; font-weight: 700; box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .25), inset 3px 3px 0 rgba(255, 255, 255, .25); }
+.ts-root[data-skin="retro"] .ts-item:hover { border-color: #facc15; filter: brightness(1.1); }
+.ts-root[data-skin="retro"] .ts-item:active { transform: translateY(2px); }
+.ts-root[data-skin="retro"] .ts-item[aria-current] { color: #000000; background: #facc15; border-color: #ca8a04; }
+.ts-root[data-skin="retro"] .ts-icon { background: #000000; border-radius: 0; }
+.ts-root[data-skin="retro"] .ts-active { color: #000000; font-family: var(--ts-pixel); font-size: 8px; }
+.ts-root[data-skin="retro"] .ts-home { padding: 5px 9px; color: #ffffff; background: #dc2626; border: 2px solid #ffffff; font-weight: 700; font-size: 12px; text-transform: uppercase; }
+.ts-root[data-skin="retro"] .ts-home:hover { color: #facc15; }
+.ts-root[data-skin="retro"] .ts-close { color: #facc15; border: 2px solid #facc15; }
+.ts-root[data-skin="retro"] .ts-guide button { color: #000000; background: #facc15; border-radius: 0; text-transform: uppercase; }
+
+/* ---------- phones: the list becomes a sheet at the bottom ---------- */
+@media (max-width: 640px) {
+  .ts-root { right: 16px; bottom: 80px; }
+  .ts-root[data-skin="neuro"], .ts-root[data-skin="brutal"] { bottom: 20px; }
+  /* Retro has a bar of sections along the bottom: the switch sits just above it, and smaller. */
+  .ts-root[data-skin="retro"] { right: 10px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .ts-root[data-skin="retro"] .ts-toggle { width: 46px; height: 46px; }
+  .ts-root[data-skin="retro"] .ts-toggle svg { width: 22px; height: 22px; }
+  .ts-toggle { width: 54px; height: 54px; }
+  .ts-backdrop { background: rgba(0, 0, 0, .45); }
+  .ts-root .ts-close { display: grid; }
+  .ts-title { flex: 1; }
+  .ts-head { gap: 10px; }
+  .ts-root .ts-toggle[aria-expanded="true"] { display: none; }
+  .ts-panel { position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 85dvh; overflow-y: auto; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); border-radius: var(--ts-radius) var(--ts-radius) 0 0; }
+  .ts-root[data-skin="brutal"] .ts-panel { border-width: 4px 0 0; box-shadow: none; }
+  .ts-guide { bottom: 68px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-root *, .ts-root *::before { animation: none !important; transition: none !important; }
+}

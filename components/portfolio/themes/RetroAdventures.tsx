@@ -9,11 +9,11 @@ import type { RetroSectionProps } from './retro/types'
 // Takes the shared section props for a uniform call site; it awards nothing itself.
 function RetroAdventures(_props: RetroSectionProps) {
   return (
-    <div className="space-y-8 w-full max-w-none">
+    <div className="space-y-5 sm:space-y-8 w-full max-w-none">
       {/* Advanced Travel Map - Mario Style! - INCREASED WIDTH */}
-      <div className="bg-green-400 border-4 border-yellow-400 rounded-lg p-4 pixel-perfect retro-container w-full">
+      <div className="bg-green-400 border-4 border-yellow-400 rounded-lg p-2 sm:p-4 pixel-perfect retro-container w-full">
         <div className="text-center mb-4">
-          <h3 className="text-xl font-bold text-white pixel-text drop-shadow-lg">
+          <h3 className="text-xs sm:text-xl leading-relaxed font-bold text-white pixel-text drop-shadow-lg mb-2 pt-2 sm:pt-0">
             🗺️ TRAVEL ADVENTURES & DREAM DESTINATIONS
           </h3>
           <div className="bg-white text-green-600 px-2 py-1 rounded text-xs font-bold inline-block border-2 border-black">
@@ -23,7 +23,7 @@ function RetroAdventures(_props: RetroSectionProps) {
         <div className="w-full">
           <TravelEmbed
             view="map"
-            height="450px"
+            height="min(450px, 48vh)"
             showExploreButton={false}
             onTripClick={(slug) => window.open(`https://travel.nakuljhunjhunwala.in/trips/${slug}`, '_blank')}
           />
@@ -41,7 +41,7 @@ function RetroAdventures(_props: RetroSectionProps) {
       </div>
 
       {/* Physics Dreams Bucket - Mario Style! - INCREASED WIDTH */}
-      <div className="bg-pink-400 border-4 border-yellow-400 rounded-lg p-4 pixel-perfect retro-container w-full">
+      <div className="bg-pink-400 border-4 border-yellow-400 rounded-lg p-2 sm:p-4 pixel-perfect retro-container w-full">
         <div className="text-center mb-4">
           <div className="bg-white text-purple-600 px-2 py-1 rounded text-xs font-bold inline-block border-2 border-black">
             DRAG & THROW YOUR DREAMS

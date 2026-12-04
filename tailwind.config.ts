@@ -58,12 +58,6 @@ const config: Config = {
           amber: "#ffbf00",
           red: "#ff0000",
         },
-        terminal: {
-          green: "#00ff00",
-          "green-dark": "#00cc00",
-          black: "#000000",
-          "gray-dark": "#1a1a1a",
-        },
         neuro: {
           bg: "#dde1e7",
           light: "#ffffff",
@@ -80,7 +74,6 @@ const config: Config = {
       },
       animation: {
         "retro-glow": "retro-glow 2s ease-in-out infinite",
-        "terminal-cursor": "terminal-cursor 1s infinite",
         "fade-in-up": "fadeInUp 0.6s ease-out",
         "scan-line": "scan-line 2s linear infinite",
       },
@@ -92,10 +85,6 @@ const config: Config = {
           "50%": {
             textShadow: "0 0 2px currentColor, 0 0 5px currentColor, 0 0 8px currentColor",
           },
-        },
-        "terminal-cursor": {
-          "0%, 50%": { opacity: "1" },
-          "51%, 100%": { opacity: "0" },
         },
         fadeInUp: {
           from: {
