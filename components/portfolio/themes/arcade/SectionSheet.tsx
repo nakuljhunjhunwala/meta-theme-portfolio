@@ -7,6 +7,7 @@ import { SECTIONS } from "./sections"
 import { useDialog, type ArcadeMode } from "./hooks"
 import { Icon } from "./Icon"
 import { ModeSwitch } from "./TopBar"
+import { ASK_AI_ENABLED } from "@/lib/features"
 
 /** The three things the sheet can show. */
 export type SheetPanel = "sections" | "more" | "themes"
@@ -107,7 +108,7 @@ function MorePanel({ soundOn, onSound, onThemes, onAskAi }: SectionSheetProps) {
     <>
       <SheetRow marker="01" title={`Sound: ${soundOn ? "on" : "off"}`} hint="Short effects, silent until you turn them on" onClick={onSound} />
       <SheetRow marker="02" title="Themes" hint="Switch to another look for this portfolio" onClick={onThemes} />
-      <SheetRow marker="03" title="Ask AI" hint="Ask a question about my work" onClick={onAskAi} />
+      {ASK_AI_ENABLED && <SheetRow marker="03" title="Ask AI" hint="Ask a question about my work" onClick={onAskAi} />}
     </>
   )
 }

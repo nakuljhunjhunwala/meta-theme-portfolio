@@ -3,6 +3,7 @@ import { Cartridge } from "./Cartridge"
 import { pad2, type ArcadeCartridge } from "./data"
 import { SECTIONS } from "./sections"
 import { Icon } from "./Icon"
+import { ASK_AI_ENABLED } from "@/lib/features"
 
 interface BottomBarProps {
   /** Index of the section being shown, or -1 on the start screen. */
@@ -80,11 +81,13 @@ export default function BottomBar(props: BottomBarProps) {
           <Icon name="themes" />
           Themes
         </button>
-        <button type="button" className="arc-tool" onClick={props.onAskAi}>
-          <Icon name="chat" />
-          Ask AI
-        </button>
-        <button type="button" className="arc-sq arc-more" onClick={props.onMore} aria-label="More: sound, themes, ask AI">
+        {ASK_AI_ENABLED && (
+          <button type="button" className="arc-tool" onClick={props.onAskAi}>
+            <Icon name="chat" />
+            Ask AI
+          </button>
+        )}
+        <button type="button" className="arc-sq arc-more" onClick={props.onMore} aria-label={ASK_AI_ENABLED ? "More: sound, themes, ask AI" : "More: sound, themes"}>
           <Icon name="more" />
         </button>
       </div>

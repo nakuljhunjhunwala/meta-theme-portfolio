@@ -4,8 +4,14 @@ import { Sparkles } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useChatbot } from "@/hooks/useChatbot"
 import ChatOverlay from "./ChatOverlay"
+import { ASK_AI_ENABLED } from "@/lib/features"
 
+/** Floating "Ask AI" pill; renders nothing while the chat is switched off. */
 export default function ChatBubble() {
+  return ASK_AI_ENABLED ? <ChatBubbleInner /> : null
+}
+
+function ChatBubbleInner() {
   const chat = useChatbot()
 
   return (
